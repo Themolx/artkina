@@ -15,9 +15,31 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred, letka  # noqa: E402
+from sources import alfred, letka, mlp, svepomoc  # noqa: E402
 
-EXTRA_SOURCES = [alfred, letka]
+EXTRA_SOURCES = [alfred, letka, mlp, svepomoc]
+FILL_FROM_CSFD = ("rating", "ratingCount", "genres", "countries", "year", "directors", "actors", "poster", "plot", "originalTitle", "duration")
+
+
+def norm_title(t: str) -> str:
+    return re.sub(r"[^\w]+", " ", t.lower()).strip()
+
+
+def enrich_from_csfd(extra: dict, csfd: dict) -> int:
+    by_title = {norm_title(f["title"]): f for f in csfd.values() if f.get("rating") is not None or f.get("poster")}
+    n = 0
+    for f in extra.values():
+        if f.get("type") == "event":
+            continue
+        match = by_title.get(norm_title(f["title"]))
+        if not match:
+            continue
+        for k in FILL_FROM_CSFD:
+            if not f.get(k) and match.get(k):
+                f[k] = match[k]
+        f.setdefault("csfdUrl", match["url"])
+        n += 1
+    return n
 DATA = ROOT / "data"
 CACHE = ROOT / "cache" / "films.json"
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -252,6 +274,9 @@ async def main(period: str, everything: bool, concurrency: int):
             print(f"  ! {src.__name__}: {e}")
             continue
         cinemas[res["cinema"]["id"]] = res["cinema"]
+        matched = enrich_from_csfd(res["films"], films)
+        if matched:
+            print(f"  {res['cinema']['name']}: {matched} filmů doplněno z ČSFD")
         films.update(res["films"])
         screenings.extend(res["screenings"])
         print(f"  {res['cinema']['name']}: {len(res['screenings'])} termínů")
