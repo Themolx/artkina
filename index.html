@@ -195,6 +195,7 @@ a.slot:hover { border-color: var(--sc); }
 .fslots div { display: flex; gap: 8px; align-items: baseline; }
 .fslots b { color: var(--c); font-weight: 700; min-width: 70px; }
 .fslots span { font-variant-numeric: tabular-nums; }
+.fslots i, .cl .tm i { font-style: normal; font-weight: 700; color: var(--ink-3); }
 
 /* cinemas */
 .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0 40px; }
@@ -413,6 +414,8 @@ const inWeek = s => s.date >= weekStart(state.week) && s.date <= weekEnd(state.w
 const state = {
   view: store.get("view", "program"),
   day: days[0] || today,
+  // Filmy a Místa: celý zvolený týden (výchozí), nebo jen state.day
+  allWeek: store.get("allWeek", true),
   week: 0,
   q: "",
   off: new Set(store.get("off", cinemas.filter(c => c.kind === "multiplex").map(c => c.id))),
@@ -459,7 +462,7 @@ const seen = store.get("seen", []);
 for (const c of cinemas) if (c.kind === "multiplex" && !seen.includes(c.id)) state.off.add(c.id);
 store.set("seen", cinemas.map(c => c.id));
 const persist = () => {
-  store.set("view", state.view); store.set("off", [...state.off]); store.set("genres", [...state.genres]);
+  store.set("view", state.view); store.set("allWeek", state.allWeek); store.set("off", [...state.off]); store.set("genres", [...state.genres]);
   store.set("countries", [...state.countries]); store.set("minRate", state.minRate); store.set("subs", state.subs); store.set("hidePast", state.hidePast);
   store.set("eng", state.eng); store.set("cats", [...state.cats]); store.set("section", state.section);
   store.set("media", [...state.media]); store.set("districts", [...state.districts]); store.set("exFree", state.exFree);
@@ -623,8 +626,16 @@ function posterHTML(f, rate = false) {
     ${f.poster ? "" : `<div class="fb">${esc(f.title)}</div>`}${rate && f.rating != null ? `<span class="rt">${f.rating} %</span>` : ""}</div>`;
 }
 
+const wholeWeek = () => state.view === "program" || state.allWeek;
+const dayScope = list => wholeWeek() ? list : list.filter(s => s.date === state.day);
+const dayShort = d => d === today ? "Dnes" : d === tomorrow ? "Zítra" : DOW[parseDay(d).getDay()];
+// časy jednoho filmu v jednom kině; přes celý týden s dnem, aby šly rozlišit
+const slotTimes = (xs, cls = () => "") => wholeWeek()
+  ? [...groupBy(xs, "date")].map(([d, ys]) => `<span class="${cls(ys[ys.length - 1])}"><i>${dayShort(d)}</i> ${ys.map(s => s.time).join(" ")}</span>`).join(" ")
+  : xs.map(s => `<span class="${cls(s)}">${s.time}</span>`).join(" ");
+
 function renderFilms(list) {
-  const day = list.filter(s => s.date === state.day);
+  const day = dayScope(list);
   const items = [...groupBy(day, "film")].map(([id, ss]) => ({ f: film(id), ss }))
     .sort((a, b) => (b.f.rating ?? -1) - (a.f.rating ?? -1) || a.f.title.localeCompare(b.f.title, "cs"));
   if (!items.length) return "";
@@ -632,12 +643,12 @@ function renderFilms(list) {
       ${posterHTML(f, true)}
       <h3>${esc(f.title)}</h3>
       <div class="fmeta">${esc([f.directors?.slice(0, 2).join(", "), [(f.countries || []).slice(0, 2).join(" / "), f.year].filter(Boolean).join(" "), f.duration ? f.duration + " min" : ""].filter(Boolean).join(" · "))}</div>
-      <div class="fslots">${[...groupBy(ss, "cinema")].map(([cid, xs]) => `<div style="--c:${P.cinemas[cid].color}"><b>${esc(P.cinemas[cid].short)}</b><span>${xs.map(s => s.time).join("  ")}</span></div>`).join("")}</div>
+      <div class="fslots">${[...groupBy(ss, "cinema")].map(([cid, xs]) => `<div style="--c:${P.cinemas[cid].color}"><b>${esc(P.cinemas[cid].short)}</b><span>${slotTimes(xs)}</span></div>`).join("")}</div>
     </article>`).join("")}</div>`;
 }
 
 function renderCinemas(list) {
-  const day = list.filter(s => s.date === state.day);
+  const day = dayScope(list);
   const by = groupBy(day, "cinema");
   const order = cinemas.filter(c => by.has(c.id));
   if (!order.length) return "";
@@ -647,7 +658,7 @@ function renderCinemas(list) {
       ${[...groupBy(by.get(c.id), "film")].sort((a, b) => a[1][0].time.localeCompare(b[1][0].time)).map(([fid, ss]) => {
         const f = film(fid);
         return `<div class="cl" data-film="${esc(fid)}"><div><div class="t">${esc(f.title)}</div><div class="m">${esc([f.directors?.[0], f.year, f.duration ? f.duration + " min" : ""].filter(Boolean).join(" · "))}</div></div>
-          <div class="tm">${ss.map(s => `<span class="${isPast(s) ? "past" : ""}">${s.time}</span>`).join(" ")}</div></div>`;
+          <div class="tm">${slotTimes(ss, s => isPast(s) ? "past" : "")}</div></div>`;
       }).join("")}
     </section>`).join("")}</div>`;
 }
@@ -783,9 +794,9 @@ function render() {
   });
   if (state.section === "vystavy") return renderExhibitions(view);
   const list = upcoming.filter(s => inWeek(s) && passes(s));
-  const scope = state.view === "program" ? list : list.filter(s => s.date === state.day);
+  const scope = dayScope(list);
   const unit = state.section === "kino" ? ["filmů", "projekcí"] : ["představení", "termínů"];
-  $("#summary").textContent = `${new Set(scope.map(s => s.film)).size} ${unit[0]} · ${scope.length} ${unit[1]}${state.view === "program" ? " " + weekLabel(state.week) : ""}`;
+  $("#summary").textContent = `${new Set(scope.map(s => s.film)).size} ${unit[0]} · ${scope.length} ${unit[1]}${wholeWeek() ? " " + weekLabel(state.week) : ""}`;
   renderDays(list);
   renderPanels();
   const html = state.view === "program" ? renderProgram(list) : state.view === "films" ? renderFilms(list) : renderCinemas(list);
@@ -800,8 +811,9 @@ function renderDays(list) {
   // ČSFD (multiplexy, sousedská kina) končí dřív než vlastní zdroje: jen tichá poznámka, ne chyba
   const thin = state.section === "kino" && csfdUntil < weekEnd(w) && csfdUntil < lastDay;
   $("#days").innerHTML = (w > 0 ? nav(-1, "‹", "Předchozí týden") : "")
+    + (state.view !== "program" ? `<button class="pill${state.allWeek ? " on" : ""}" type="button" data-allweek>Celý týden</button>` : "")
     + wDays.map(d => {
-      const active = state.view !== "program" && d === state.day;
+      const active = !wholeWeek() && d === state.day;
       return `<button class="pill${active ? " on" : ""}" type="button" data-day="${d}"${!byDay.has(d) ? ' disabled style="opacity:.35"' : ""}>${dayLabel(d)}</button>`;
     }).join("")
     + (w < WEEKS - 1 ? nav(1, "Další týden ›", "Další týden") : "")
@@ -987,9 +999,10 @@ $("#days").addEventListener("click", e => {
     try { inp.showPicker(); } catch { inp.style.pointerEvents = "auto"; inp.focus(); }
     return;
   }
+  if (e.target.closest("[data-allweek]")) { state.allWeek = true; persist(); render(); return; }
   const b = e.target.closest("[data-day]"); if (!b) return;
   if (state.view === "program") { document.getElementById("d-" + b.dataset.day)?.scrollIntoView({ behavior: "smooth" }); }
-  else { state.day = b.dataset.day; render(); }
+  else { state.day = b.dataset.day; state.allWeek = false; persist(); render(); }
 });
 $("#filters").addEventListener("click", e => {
   const only = e.target.closest("[data-only]");
@@ -1018,6 +1031,7 @@ $("#filters").addEventListener("click", e => {
 $("#days").addEventListener("change", e => {
   if (e.target.id !== "pickDay" || !e.target.value) return;
   const d = e.target.value < today ? today : e.target.value > lastDay ? lastDay : e.target.value;
+  if (state.view !== "program") { state.allWeek = false; persist(); }
   goWeek(weekOf(d), d);
 });
 $("#filters").addEventListener("change", e => {
