@@ -439,7 +439,8 @@ const state = {
   exEnd: false,
 };
 const SECTIONS = ["kino", "divadlo", "vystavy"];
-const sectionOf = c => c.kind === "stage" ? "divadlo" : "kino";
+// kind music (koncerty z jlbjlt aj.) patří do vlastní sekce koncerty, v Kině ani Divadle se neukazuje
+const sectionOf = c => c.kind === "stage" ? "divadlo" : c.kind === "music" ? "koncerty" : "kino";
 const inSection = s => sectionOf(P.cinemas[s.cinema]) === state.section;
 const bySlug = Object.fromEntries(cinemas.map(c => [c.slug, c]));
 function readHash() {

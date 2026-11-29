@@ -47,7 +47,7 @@ Přidej ho do importu a do `EXTRA_SOURCES` v `scrape.py`. Většina zdrojů pou�
 
 Top-level: `generated`, `period`, `csfdUntil`, `until`, `source`, `cinemas`, `films`, `screenings`, `galleries`, `exhibitions`. Struktura je veřejné rozhraní: čte ji web i skill v `skill/artkina/`. Klíče přidávej, neměň ani nemaž.
 
-- `cinemas[id]`: `id, slug, name, kind, address, maps, web, csfd`. `kind` je `art | local | multiplex | stage | club`. Art kina určuje množina `ART` v `scrape.py`, multiplexy regex `MULTIPLEX`.
+- `cinemas[id]`: `id, slug, name, kind, address, maps, web, csfd`. `kind` je `art | local | multiplex | stage | club | music`. Sekci webu určuje `kind` místa (`sectionOf` v `index.html`): `stage` je Divadlo, `music` Koncerty (zatím bez vlastní sekce, takže se neukazuje), zbytek Kino. Zdroj, kde se na jednom místě míchají druhy akcí (`jlbjlt.py`), proto zakládá místo zvlášť pro každý druh (`jlbjlt-`, `jlbjlt-film-`, `jlbjlt-hudba-`). Art kina určuje množina `ART` v `scrape.py`, multiplexy regex `MULTIPLEX`.
 - `films[id]`: `id, title, url, originalTitle, year, duration, genres[], countries[], directors[], actors[], rating, ratingCount, poster, plot`, volitelně `type` (`event` u divadla a akcí), `langNote`, `csfdUrl`, `v`.
 - `screenings[]`: `cinema, film, date, time, lang` (`T` titulky, `D` dabing, prázdné), `is3d, hall, ticket, color` (barva hodnocení z ČSFD), volitelně `price, eng` (`true | "likely"`), `soldOut, cats[]` (`deti-rodina, legendy, seniori, divadlo-v-kine, festivaly, premiery, kino-gastro`), `src, note, program`. Seřazené podle `date, time`.
 - `galleries[id]`: `id, slug, name, address, district, maps, web, lat, lng`.
