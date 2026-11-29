@@ -69,7 +69,7 @@ def slugify(text: str) -> str:
 
 def parse_list(start: str, end: str) -> list:
     rows = []
-    for page in range(12):
+    for page in range(40):
         soup = get(LIST, **{
             "field_event_type_target_id[0]": FILM_TYPE,
             "field_event_instance_time_range_value": start,
