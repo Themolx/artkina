@@ -4,7 +4,8 @@ import re
 import unicodedata
 from datetime import date, timedelta
 
-SKIP_VENUES = {"Alfred ve dvoře", "Klub Letka", "Městská knihovna"}
+# Punctum bere sources/koncerty.py z jejich API, kde se pozná projekce od koncertu
+SKIP_VENUES = {"Alfred ve dvoře", "Klub Letka", "Městská knihovna", "Punctum"}
 
 EVENT_TYPES = {
     "koncert", "divadlo", "výstava", "přednáška", "performance", "workshop",

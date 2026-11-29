@@ -16,7 +16,7 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred, artmap, goout, idivadlo, jlbjlt, kinokinokino, letka, mlp, narodni, svandovo, svepomoc  # noqa: E402
+from sources import alfred, artmap, goout, idivadlo, jlbjlt, kinokinokino, koncerty, letka, mlp, narodni, svandovo, svepomoc  # noqa: E402
 from sources import imaxflora  # noqa: E402
 EXHIBITION_DAYS = 30
 # ČSFD (multiplexy i artová kina) stahujeme jen na --period, vlastní zdroje a kinokinokino až na PROGRAM_DAYS dní
@@ -297,6 +297,18 @@ async def main(period: str, everything: bool, concurrency: int, days: int):
                   f"v {len(go['cinemas'])} místech ({go['stats']['skipped']} přeskočeno)")
         except Exception as e:  # noqa: BLE001
             print(f"  ! goout: {e}")
+
+        # artové koncerty (GoOut přes filtr + Punctum), až po ostatních zdrojích kvůli deduplikaci podle místa a času
+        try:
+            kres = koncerty.program(start, end, cinemas, screenings)
+            cinemas.update(kres["cinemas"])
+            extra_films.update(kres["films"])
+            screenings.extend(kres["screenings"])
+            st = kres["stats"]
+            print(f"  koncerty: {st['goout']} z GoOut, {st['punctum']} z Punctum (+{st['punctumFilm']} projekcí), "
+                  f"{st['known']} už v datech, {st['rejected']} neprošlo filtrem {st['reasons']}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! koncerty: {e}")
 
         idiv_thread.join(timeout=idivadlo.TIME_LIMIT + 60)
         try:

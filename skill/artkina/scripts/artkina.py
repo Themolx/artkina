@@ -6,7 +6,7 @@ Jen standardní knihovna. Data se stáhnou z GitHub Pages a hodinu se drží v c
   artkina.py info
   artkina.py program [--date dnes|zitra|vikend|tyden|2026-12-03|3.12.] [filtry]
   artkina.py film NÁZEV
-  artkina.py mista [--section kino|divadlo|vse]
+  artkina.py mista [--section kino|divadlo|koncerty|vse]
   artkina.py vystavy [--query X] [--district "Praha 7"] [--free] [--openings] [--ending 14]
 """
 
@@ -108,7 +108,7 @@ def lst(v) -> list:
 
 
 def section_of(c: dict) -> str:
-    return "divadlo" if c.get("kind") == "stage" else "kino"
+    return {"stage": "divadlo", "music": "koncerty"}.get(c.get("kind"), "kino")
 
 
 def match_cinema(c: dict, needles: list) -> bool:
@@ -262,7 +262,7 @@ def cmd_mista(P, a):
     for s in P["screenings"]:
         if s["date"] >= today:
             count[s["cinema"]] = count.get(s["cinema"], 0) + 1
-    order = {"art": 0, "local": 1, "club": 2, "stage": 3, "multiplex": 4}
+    order = {"art": 0, "local": 1, "club": 2, "stage": 3, "music": 4, "multiplex": 5}
     for c in sorted(P["cinemas"].values(), key=lambda c: (order.get(c["kind"], 9), c["name"])):
         if a.section != "vse" and section_of(c) != a.section:
             continue
@@ -331,8 +331,8 @@ def main():
     p.add_argument("--days", type=int, default=1, help="kolik dní od --date")
     p.add_argument("--from", dest="time_from", help="HH:MM")
     p.add_argument("--to", dest="time_to", help="HH:MM")
-    p.add_argument("--section", choices=["kino", "divadlo", "vse"], default="kino")
-    p.add_argument("--kind", help="čárkou: art,local,club,stage,multiplex (bez něj vše kromě multiplexů)")
+    p.add_argument("--section", choices=["kino", "divadlo", "koncerty", "vse"], default="kino")
+    p.add_argument("--kind", help="čárkou: art,local,club,stage,music,multiplex (bez něj vše kromě multiplexů)")
     p.add_argument("--cinema", action="append", help="část názvu místa, lze opakovat")
     p.add_argument("--film", help="část názvu filmu")
     p.add_argument("--genre")
@@ -351,7 +351,7 @@ def main():
     p.add_argument("--limit", type=int, default=3)
 
     p = sub.add_parser("mista")
-    p.add_argument("--section", choices=["kino", "divadlo", "vse"], default="kino")
+    p.add_argument("--section", choices=["kino", "divadlo", "koncerty", "vse"], default="kino")
 
     p = sub.add_parser("vystavy")
     p.add_argument("--query")
