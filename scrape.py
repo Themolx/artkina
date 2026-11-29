@@ -17,6 +17,7 @@ BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from sources import alfred, artmap, goout, idivadlo, jlbjlt, kinokinokino, letka, mlp, narodni, svandovo, svepomoc  # noqa: E402
+from sources import imaxflora  # noqa: E402
 EXHIBITION_DAYS = 30
 # ČSFD (multiplexy i artová kina) stahujeme jen na --period, vlastní zdroje a kinokinokino až na PROGRAM_DAYS dní
 PROGRAM_DAYS = 60
@@ -256,6 +257,16 @@ async def main(period: str, everything: bool, concurrency: int, days: int):
             screenings.extend(res["screenings"])
             label = res["cinema"]["name"] if "cinema" in res else f"{src.__name__} ({len(venues)} míst)"
             print(f"  {label}: {len(res['screenings'])} termínů")
+
+        # IMAX ve Floře jako samostatné místo, i když jsou multiplexy vypnuté; ČSFD projekce se přesunou, ne zdvojí
+        try:
+            imax = imaxflora.scrape(start, end)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! imaxflora: {e}")
+            imax = None
+        ist = imaxflora.merge(imax, cinemas, screenings, titles)
+        extra_films.update(ist["films"])
+        print(f"  IMAX Flora: {ist['moved']} projekcí přesunuto z ČSFD ({ist['dropped']} spárováno), {ist['added']} přidáno z Cinema City")
 
         known = {fid: {"title": t} for fid, (t, _) in titles.items()} | extra_films
         new_csfd, kkk_films, st = kinokinokino.merge(kinokinokino.fetch(), cinemas, known, screenings, start, end)
