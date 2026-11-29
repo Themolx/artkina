@@ -102,6 +102,7 @@ nav.top .wrap { height: 64px; display: flex; align-items: center; gap: 22px; }
 .summary { margin-left: auto; font: 500 13px Inter; color: var(--ink-3); }
 body[data-section="kino"] [data-sec]:not([data-sec~="kino"]),
 body[data-section="divadlo"] [data-sec]:not([data-sec~="divadlo"]),
+body[data-section="koncerty"] [data-sec]:not([data-sec~="koncerty"]),
 body[data-section="vystavy"] [data-sec]:not([data-sec~="vystavy"]) { display: none !important; }
 .subviews { display: flex; gap: 26px; padding: 26px 0 0; }
 .subviews button { background: none; border: 0; padding: 0; cursor: pointer; font: 700 30px/34px Inter; letter-spacing: -.8px; color: var(--ink-3); transition: color .3s; }
@@ -293,6 +294,7 @@ footer a { text-decoration: underline; }
     <div class="views" id="sections">
       <button type="button" data-s="kino">Kino</button>
       <button type="button" data-s="divadlo">Divadlo</button>
+      <button type="button" data-s="koncerty">Koncerty</button>
       <button type="button" data-s="vystavy">Výstavy</button>
     </div>
     <button class="icon-btn" id="theme" type="button" aria-label="Přepnout světlý a tmavý režim">
@@ -302,31 +304,31 @@ footer a { text-decoration: underline; }
 </nav>
 
 <div class="wrap">
-  <div class="subviews" id="views" data-sec="kino divadlo vystavy">
+  <div class="subviews" id="views" data-sec="kino divadlo koncerty vystavy">
     <button type="button" data-v="program">Program</button>
     <button type="button" data-v="films">Filmy</button>
     <button type="button" data-v="cinemas">Kina</button>
   </div>
   <div class="filters" id="filters">
-    <div class="sel" data-sel="cinemas" data-sec="kino divadlo"><button class="pill" type="button"><span id="lCin">Kina</span> <span class="n" id="nCin"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCin"></div></div>
+    <div class="sel" data-sel="cinemas" data-sec="kino divadlo koncerty"><button class="pill" type="button"><span id="lCin">Kina</span> <span class="n" id="nCin"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCin"></div></div>
     <div class="sel" data-sel="galleries" data-sec="vystavy"><button class="pill" type="button">Galerie <span class="n" id="nGal"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGal"></div></div>
     <div class="sel" data-sel="media" data-sec="vystavy"><button class="pill" type="button">Médium <span class="n" id="nMed"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pMed"></div></div>
     <div class="sel" data-sel="districts" data-sec="vystavy"><button class="pill" type="button">Čtvrť <span class="n" id="nDis"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pDis"></div></div>
     <button class="pill" type="button" id="fFree" data-sec="vystavy">Zdarma</button>
     <button class="pill" type="button" id="fOpen" data-sec="vystavy">Vernisáže</button>
     <button class="pill" type="button" id="fEnd" data-sec="vystavy">Končí brzy</button>
-    <div class="sel" data-sel="genres" data-sec="kino divadlo"><button class="pill" type="button">Žánr <span class="n" id="nGen"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGen"></div></div>
+    <div class="sel" data-sel="genres" data-sec="kino divadlo koncerty"><button class="pill" type="button">Žánr <span class="n" id="nGen"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGen"></div></div>
     <div class="sel" data-sel="countries" data-sec="kino"><button class="pill" type="button">Země <span class="n" id="nCou"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCou"></div></div>
     <div class="sel" data-sel="cats" data-sec="kino"><button class="pill" type="button">Program <span class="n" id="nCat"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCat"></div></div>
     <button class="pill" type="button" id="fRate" data-sec="kino">Hodnocení 70 %+</button>
     <button class="pill" type="button" id="fEng" data-sec="kino">English friendly</button>
     <button class="pill" type="button" id="fSubs" data-sec="kino">Jen titulky</button>
-    <button class="pill" type="button" id="fPast" data-sec="kino divadlo">Skrýt proběhlé</button>
+    <button class="pill" type="button" id="fPast" data-sec="kino divadlo koncerty">Skrýt proběhlé</button>
     <input class="search" id="q" type="search" placeholder="Hledat film, režiséra, herce…" autocomplete="off">
     <div class="active-filters" id="active"></div>
     <span class="summary" id="summary"></span>
   </div>
-  <div class="days" id="days" data-sec="kino divadlo"></div>
+  <div class="days" id="days" data-sec="kino divadlo koncerty"></div>
 </div>
 
 <main class="wrap" id="main"></main>
@@ -334,7 +336,7 @@ footer a { text-decoration: underline; }
 <footer>
   <div class="wrap">
     <span id="gen"></span>
-    <span>Data: <a href="https://www.csfd.cz/kino/1-praha/" target="_blank" rel="noopener">ČSFD</a>, <a href="https://www.kinokinokino.cz" target="_blank" rel="noopener">kinokinokino</a>, <a href="https://goout.net" target="_blank" rel="noopener">GoOut</a>, <a href="https://www.i-divadlo.cz" target="_blank" rel="noopener">i-divadlo.cz</a> (<a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.cs" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a>), <a href="https://www.artmap.cz" target="_blank" rel="noopener">ArtMap</a> a weby kin a divadel. Neoficiální přehled.</span>
+    <span>Data: <a href="https://www.csfd.cz/kino/1-praha/" target="_blank" rel="noopener">ČSFD</a>, <a href="https://www.kinokinokino.cz" target="_blank" rel="noopener">kinokinokino</a>, <a href="https://goout.net" target="_blank" rel="noopener">GoOut</a>, <a href="https://www.i-divadlo.cz" target="_blank" rel="noopener">i-divadlo.cz</a> (<a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.cs" target="_blank" rel="noopener">CC BY-NC-ND 4.0</a>), <a href="https://www.artmap.cz" target="_blank" rel="noopener">ArtMap</a>, <a href="https://punctum.cz" target="_blank" rel="noopener">Punctum</a> a weby kin a divadel. Neoficiální přehled.</span>
   </div>
 </footer>
 
@@ -376,7 +378,7 @@ const SHORT = {
   "Kino Pilotů": "Pilotů", "Modřanský biograf": "Modřanský biograf", "Alfred ve dvoře": "Alfred ve dvoře",
 };
 const short = n => SHORT[n] || n.replace(/^Kino\s+/, "").replace(/^Cinema City\s+/, "CC ").replace(/^CineStar Praha\s*-\s*/, "CineStar ").replace(/^Premiere Cinemas Praha\s+/, "Premiere ");
-const KINDS = [["art", "Artová kina"], ["stage", "Kluby a divadla"], ["local", "Sousedská kina"], ["club", "Kluby a jiná místa"], ["multiplex", "Multiplexy"]];
+const KINDS = [["art", "Artová kina"], ["stage", "Kluby a divadla"], ["music", "Kluby, galerie a sály"], ["local", "Sousedská kina"], ["club", "Kluby a jiná místa"], ["multiplex", "Multiplexy"]];
 const KIND_ORDER = Object.fromEntries(KINDS.map(([k], i) => [k, i]));
 
 const cinemas = Object.values(P.cinemas).sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.name.localeCompare(b.name, "cs"));
@@ -438,7 +440,7 @@ const state = {
   exOpen: false,
   exEnd: false,
 };
-const SECTIONS = ["kino", "divadlo", "vystavy"];
+const SECTIONS = ["kino", "divadlo", "koncerty", "vystavy"];
 // kind music (koncerty z jlbjlt aj.) patří do vlastní sekce koncerty, v Kině ani Divadle se neukazuje
 const sectionOf = c => c.kind === "stage" ? "divadlo" : c.kind === "music" ? "koncerty" : "kino";
 const inSection = s => sectionOf(P.cinemas[s.cinema]) === state.section;
@@ -690,7 +692,7 @@ function openFilm(id) {
         <div class="mtags">${mt.map(x => `<span class="tag">${esc(x)}</span>`).join("")}${f.rating != null ? `<span class="tag r">ČSFD ${f.rating} %${f.ratingCount ? " · " + f.ratingCount : ""}</span>` : ""}</div>
         ${f.plot ? `<p class="plot">${esc(f.plot)}</p>` : ""}
         <div class="crew">${crew.join("<br>")}</div>
-        <div class="mh">Projekce</div>
+        <div class="mh">${sectionOf(P.cinemas[ss[0]?.cinema] || {}) === "kino" ? "Projekce" : "Termíny"}</div>
         ${ss.length ? ss.map(s => { const c = P.cinemas[s.cinema]; return `<div class="mrow${isPast(s) && !isRunning(s) ? " past" : ""}" style="--c:${c.color}">
           <span class="d">${dayLabel(s.date)}</span><span class="h">${s.time}</span><span class="c">${esc(c.short)}</span>${buyBtn(s)}</div>`; }).join("")
           : '<div class="mrow"><span class="d">Ve vybraných kinech se už nehraje.</span></div>'}
@@ -738,8 +740,8 @@ function facet(except, keyFn) {
 function renderPanels() {
   const cinCount = new Map();
   for (const s of upcoming) if (inWeek(s) && passes(s, "cinemas")) cinCount.set(s.cinema, (cinCount.get(s.cinema) || 0) + 1);
-  $("#lCin").textContent = state.section === "divadlo" ? "Místa" : "Kina";
-  $("#pCin").innerHTML = KINDS.filter(([k]) => (k === "stage") === (state.section === "divadlo")).map(([k, label]) => {
+  $("#lCin").textContent = state.section === "kino" ? "Kina" : "Místa";
+  $("#pCin").innerHTML = KINDS.filter(([k]) => sectionOf({ kind: k }) === state.section).map(([k, label]) => {
     const list = cinemas.filter(c => c.kind === k);
     if (!list.length) return "";
     return `<h5>${label}<button type="button" data-kind="${k}">vše / nic</button></h5>` + list.map(c => `<label class="opt" style="--c:${c.color}">
@@ -786,9 +788,10 @@ function solo(id, goto) {
 const VIEW_LABELS = {
   kino: { program: "Program", films: "Filmy", cinemas: "Kina" },
   divadlo: { program: "Program", films: "Představení", cinemas: "Místa" },
+  koncerty: { program: "Program", films: "Koncerty", cinemas: "Místa" },
   vystavy: { program: "Přehled", cinemas: "Místa" },
 };
-const PLACEHOLDER = { kino: "Hledat film, režiséra, herce…", divadlo: "Hledat představení, soubor…", vystavy: "Hledat výstavu, umělce, galerii…" };
+const PLACEHOLDER = { kino: "Hledat film, režiséra, herce…", divadlo: "Hledat představení, soubor…", koncerty: "Hledat koncert, interpreta, místo…", vystavy: "Hledat výstavu, umělce, galerii…" };
 
 function render() {
   document.body.dataset.section = state.section;
@@ -805,7 +808,7 @@ function render() {
   if (state.section === "vystavy") return renderExhibitions(view);
   const list = upcoming.filter(s => inWeek(s) && passes(s));
   const scope = dayScope(list);
-  const unit = state.section === "kino" ? ["filmů", "projekcí"] : ["představení", "termínů"];
+  const unit = { kino: ["filmů", "projekcí"], koncerty: ["koncertů", "termínů"] }[state.section] || ["představení", "termínů"];
   $("#summary").textContent = `${new Set(scope.map(s => s.film)).size} ${unit[0]} · ${scope.length} ${unit[1]}${wholeWeek() ? " " + weekLabel(state.week) : ""}`;
   renderDays(list);
   renderPanels();
