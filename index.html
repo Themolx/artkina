@@ -304,6 +304,11 @@ footer a { text-decoration: underline; }
   <div class="filters" id="filters">
     <div class="sel" data-sel="cinemas" data-sec="kino divadlo"><button class="pill" type="button"><span id="lCin">Kina</span> <span class="n" id="nCin"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCin"></div></div>
     <div class="sel" data-sel="galleries" data-sec="vystavy"><button class="pill" type="button">Galerie <span class="n" id="nGal"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGal"></div></div>
+    <div class="sel" data-sel="media" data-sec="vystavy"><button class="pill" type="button">Médium <span class="n" id="nMed"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pMed"></div></div>
+    <div class="sel" data-sel="districts" data-sec="vystavy"><button class="pill" type="button">Čtvrť <span class="n" id="nDis"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pDis"></div></div>
+    <button class="pill" type="button" id="fFree" data-sec="vystavy">Zdarma</button>
+    <button class="pill" type="button" id="fOpen" data-sec="vystavy">Vernisáže</button>
+    <button class="pill" type="button" id="fEnd" data-sec="vystavy">Končí brzy</button>
     <div class="sel" data-sel="genres" data-sec="kino divadlo"><button class="pill" type="button">Žánr <span class="n" id="nGen"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGen"></div></div>
     <div class="sel" data-sel="countries" data-sec="kino"><button class="pill" type="button">Země <span class="n" id="nCou"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCou"></div></div>
     <div class="sel" data-sel="cats" data-sec="kino"><button class="pill" type="button">Program <span class="n" id="nCat"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCat"></div></div>
@@ -404,6 +409,11 @@ const state = {
   solo: null,
   section: store.get("section", "kino"),
   galleries: new Set(),
+  media: new Set(store.get("media", [])),
+  districts: new Set(store.get("districts", [])),
+  exFree: store.get("exFree", false),
+  exOpen: false,
+  exEnd: false,
 };
 const SECTIONS = ["kino", "divadlo", "vystavy"];
 const sectionOf = c => c.kind === "stage" ? "divadlo" : "kino";
@@ -435,6 +445,7 @@ const persist = () => {
   store.set("view", state.view); store.set("off", [...state.off]); store.set("genres", [...state.genres]);
   store.set("countries", [...state.countries]); store.set("minRate", state.minRate); store.set("subs", state.subs); store.set("hidePast", state.hidePast);
   store.set("eng", state.eng); store.set("cats", [...state.cats]); store.set("section", state.section);
+  store.set("media", [...state.media]); store.set("districts", [...state.districts]); store.set("exFree", state.exFree);
 };
 
 /* filter predicates: `except` lets a facet count ignore its own filter */
@@ -766,10 +777,23 @@ for (const g of Object.values(GAL)) g.color = hashColor(g.slug || g.id);
 const plusDays = n => isoDay(new Date(todayD.getFullYear(), todayD.getMonth(), todayD.getDate() + n));
 const shortDate = d => { const x = parseDay(d); return `${x.getDate()}. ${x.getMonth() + 1}.`; };
 const exIndex = new Map(EX.map(e => [e.id, e]));
+for (const e of EX) {
+  e.feeText = (e.fee || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  e.free = /zdarma|dobrovoln|volný vstup|free/i.test(e.feeText);
+  e.district = GAL[e.gallery]?.district || "";
+}
+const OPEN_DAYS = 14, END_DAYS = 10;
+const hasOpening = e => e.opening?.date && e.opening.date >= today && e.opening.date <= plusDays(OPEN_DAYS);
+const endsSoon = e => e.end && e.end >= today && e.end <= plusDays(END_DAYS) && (!e.start || e.start <= today);
 
 function passesEx(e, except) {
   if (e.end && e.end < today && !(e.opening && e.opening.date >= today)) return false;
   if (except !== "galleries" && state.galleries.size && !state.galleries.has(e.gallery)) return false;
+  if (except !== "media" && state.media.size && !(e.tags || []).some(t => state.media.has(t))) return false;
+  if (except !== "districts" && state.districts.size && !state.districts.has(e.district)) return false;
+  if (state.exFree && !e.free) return false;
+  if (state.exOpen && !hasOpening(e)) return false;
+  if (state.exEnd && !endsSoon(e)) return false;
   if (state.q) {
     const g = GAL[e.gallery] || {};
     const hay = [e.title, ...(e.artists || []), ...(e.curators || []), ...(e.tags || []), g.name, g.district].join(" ").toLowerCase();
@@ -785,7 +809,7 @@ function exRow(e, dateHTML) {
     <div class="xd">${dateHTML}</div>
     <div style="min-width:0"><div class="xt">${esc(e.title)}</div>${who ? `<div class="xa">${esc(who)}</div>` : ""}</div>
     <div class="xg">${esc(g.name)}${g.district ? `<small>${esc(g.district)}</small>` : ""}</div>
-    <div class="tags">${(e.tags || []).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+    <div class="tags">${e.feeText ? `<span class="tag r">${esc(e.free ? e.feeText.replace(/^vstupné\s+/i, "") : e.feeText)}</span>` : ""}${(e.tags || []).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
   </article>`;
 }
 
@@ -795,12 +819,11 @@ function renderExhibitions() {
   $("#summary").textContent = `${list.length} výstav`;
   if (!EX.length) { main.innerHTML = '<div class="empty">Výstavy se teprve načítají</div>'; return; }
   if (!list.length) { main.innerHTML = `<div class="empty">${state.q ? "Nic takového se nevystavuje." : "Pro tenhle výběr nic."}</div>`; return; }
-  const soon = plusDays(14), endSoon = plusDays(10);
-  const openings = list.filter(e => e.opening?.date && e.opening.date >= today && e.opening.date <= soon)
+  const openings = list.filter(hasOpening)
     .sort((a, b) => (a.opening.date + a.opening.time).localeCompare(b.opening.date + b.opening.time));
   const shown = new Set(openings.map(e => e.id));
   const running = list.filter(e => (!e.start || e.start <= today) && (!e.end || e.end >= today));
-  const ending = running.filter(e => e.end && e.end <= endSoon && !shown.has(e.id)).sort((a, b) => a.end.localeCompare(b.end));
+  const ending = running.filter(e => endsSoon(e) && !shown.has(e.id)).sort((a, b) => a.end.localeCompare(b.end));
   ending.forEach(e => shown.add(e.id));
   const rest = running.filter(e => !shown.has(e.id)).sort((a, b) => (a.end || "9999").localeCompare(b.end || "9999"));
   const upcomingEx = list.filter(e => e.start > today && !shown.has(e.id)).sort((a, b) => a.start.localeCompare(b.start));
@@ -816,21 +839,42 @@ function renderExhibitions() {
       <div class="fimg">${e.image ? `<img src="${esc(e.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : `<div class="fb">${esc(e.title)}</div>`}</div>
       <h3>${esc(e.title)}</h3><div class="xg">${esc(g.name)}</div>
       ${e.artists?.length ? `<div class="xa">${esc(e.artists.slice(0, 3).join(", "))}</div>` : ""}
-      <div class="xe">${e.end ? `do ${shortDate(e.end)}` : "dlouhodobě"}</div></article>`;
+      <div class="xe">${e.end ? `do ${shortDate(e.end)}` : "dlouhodobě"}${e.free ? " · zdarma" : ""}${e.district ? ` · ${esc(e.district)}` : ""}</div></article>`;
   }).join("")}</div></section>`;
   if (upcomingEx.length) html += `<section class="xsec"><h2 class="xh">Připravuje se</h2>${upcomingEx.map(e =>
     exRow(e, `od ${dayLabel(e.start)}<small>${e.end ? "do " + shortDate(e.end) : ""}</small>`)).join("")}</section>`;
   main.innerHTML = html;
 }
 
+function exFacet(except, keyFn) {
+  const m = new Map();
+  for (const e of EX) if (passesEx(e, except)) for (const k of keyFn(e)) if (k) m.set(k, (m.get(k) || 0) + 1);
+  return m;
+}
+
 function renderGalleryPanel() {
-  const cnt = new Map();
-  for (const e of EX) if (passesEx(e, "galleries")) cnt.set(e.gallery, (cnt.get(e.gallery) || 0) + 1);
-  const gl = Object.values(GAL).filter(g => cnt.has(g.id) || state.galleries.has(g.id)).sort((a, b) => a.name.localeCompare(b.name, "cs"));
-  $("#pGal").innerHTML = (state.galleries.size ? `<h5>Galerie<button type="button" data-clear="galleries">zrušit</button></h5>` : "<h5>Galerie</h5>")
-    + gl.map(g => `<label class="opt" style="--c:${g.color}"><input type="checkbox" data-gal="${esc(g.id)}"${state.galleries.has(g.id) ? " checked" : ""}> ${esc(g.name)}<span class="cnt">${cnt.get(g.id) || 0}</span></label>`).join("");
+  const head = (label, key) => state[key].size ? `<h5>${label}<button type="button" data-clear="${key}">zrušit</button></h5>` : `<h5>${label}</h5>`;
+  const opts = (m, sel, attr, labelFn = k => k, styleFn = () => "") => [...new Set([...m.keys(), ...sel])]
+    .map(k => `<label class="opt"${styleFn(k)}><input type="checkbox" data-${attr}="${esc(k)}"${sel.has(k) ? " checked" : ""}> ${esc(labelFn(k))}<span class="cnt">${m.get(k) || 0}</span></label>`).join("")
+    || '<div class="opt" style="color:var(--ink-3)">Pro tenhle výběr nic</div>';
+
+  const gal = exFacet("galleries", e => [e.gallery]);
+  const galSorted = new Map([...gal].sort((a, b) => (GAL[a[0]]?.name || "").localeCompare(GAL[b[0]]?.name || "", "cs")));
+  $("#pGal").innerHTML = head("Galerie", "galleries") + opts(galSorted, state.galleries, "gal", k => GAL[k]?.name || k, k => ` style="--c:${GAL[k]?.color}"`);
+  const med = exFacet("media", e => e.tags || []);
+  $("#pMed").innerHTML = head("Médium", "media") + opts(new Map([...med].sort((a, b) => b[1] - a[1])), state.media, "med");
+  const dis = exFacet("districts", e => [e.district]);
+  const dnum = k => +(k.match(/\d+/) || [99])[0];
+  $("#pDis").innerHTML = head("Čtvrť", "districts") + opts(new Map([...dis].sort((a, b) => dnum(a[0]) - dnum(b[0]) || a[0].localeCompare(b[0], "cs"))), state.districts, "dis");
+
   $("#nGal").textContent = state.galleries.size || "";
-  $("#active").innerHTML = [...state.galleries].map(id => `<button class="chip-x" type="button" data-rm="galleries" data-v="${esc(id)}">${esc(GAL[id]?.name || id)}</button>`).join("");
+  $("#nMed").textContent = state.media.size || "";
+  $("#nDis").textContent = state.districts.size || "";
+  $("#fFree").classList.toggle("on", state.exFree);
+  $("#fOpen").classList.toggle("on", state.exOpen);
+  $("#fEnd").classList.toggle("on", state.exEnd);
+  const chips = [...[...state.galleries].map(id => ["galleries", id, GAL[id]?.name || id]), ...[...state.media].map(m => ["media", m, m]), ...[...state.districts].map(d => ["districts", d, d])];
+  $("#active").innerHTML = chips.map(([k, v, label]) => `<button class="chip-x" type="button" data-rm="${k}" data-v="${esc(v)}">${esc(label)}</button>`).join("");
 }
 
 function openEx(id) {
@@ -843,7 +887,7 @@ function openEx(id) {
       <div>
         <h2>${esc(e.title)}</h2>
         <div class="orig" style="color:${g.color}">${esc(g.name || "")}${dates ? " · " + esc(dates) : ""}</div>
-        <div class="mtags">${(e.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+        <div class="mtags">${e.feeText ? `<span class="tag r">${esc(e.feeText)}</span>` : ""}${e.district ? `<span class="tag">${esc(e.district)}</span>` : ""}${(e.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
         ${e.text ? `<p class="plot">${esc(e.text)}</p>` : ""}
         <div class="crew">${e.artists?.length ? `Vystavují <b>${esc(e.artists.join(", "))}</b><br>` : ""}${e.curators?.length ? `Kurátorství <b>${esc(e.curators.join(", "))}</b>` : ""}</div>
         ${e.opening?.date || e.events?.length ? `<div class="mh">Akce</div>` : ""}
@@ -875,6 +919,9 @@ $("#filters").addEventListener("click", e => {
   if (only) { e.preventDefault(); return solo(only.dataset.only); }
   if (e.target.closest("[data-unsolo]")) { setSolo(null); render(); return; }
   if (e.target.closest("#fEng")) { state.eng = !state.eng; persist(); render(); return; }
+  if (e.target.closest("#fFree")) { state.exFree = !state.exFree; persist(); render(); return; }
+  if (e.target.closest("#fOpen")) { state.exOpen = !state.exOpen; if (state.exOpen) state.exEnd = false; render(); return; }
+  if (e.target.closest("#fEnd")) { state.exEnd = !state.exEnd; if (state.exEnd) state.exOpen = false; render(); return; }
   const selBtn = e.target.closest(".sel > .pill");
   if (selBtn) { const sel = selBtn.parentElement; const open = !sel.classList.contains("open"); document.querySelectorAll(".sel").forEach(s => s.classList.remove("open")); sel.classList.toggle("open", open); return; }
   const kind = e.target.closest("[data-kind]");
@@ -901,6 +948,8 @@ $("#filters").addEventListener("change", e => {
   if (t.dataset.cin) t.checked ? state.off.delete(t.dataset.cin) : state.off.add(t.dataset.cin);
   else if (t.dataset.cat) t.checked ? state.cats.add(t.dataset.cat) : state.cats.delete(t.dataset.cat);
   else if (t.dataset.gal) t.checked ? state.galleries.add(t.dataset.gal) : state.galleries.delete(t.dataset.gal);
+  else if (t.dataset.med) t.checked ? state.media.add(t.dataset.med) : state.media.delete(t.dataset.med);
+  else if (t.dataset.dis) t.checked ? state.districts.add(t.dataset.dis) : state.districts.delete(t.dataset.dis);
   else if (t.dataset.gen) t.checked ? state.genres.add(t.dataset.gen) : state.genres.delete(t.dataset.gen);
   else if (t.dataset.cou) t.checked ? state.countries.add(t.dataset.cou) : state.countries.delete(t.dataset.cou);
   else return;
