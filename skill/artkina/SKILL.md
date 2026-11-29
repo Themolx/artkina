@@ -1,6 +1,6 @@
 ---
 name: artkina
-description: Aktuální program pražských artových kin, divadel a výstav z webu artkina (themolx.github.io/artkina). Použij, kdykoli se uživatel ptá, co dávají v kině, divadle nebo galerii v Praze, kdy a kde běží konkrétní film, co je dnes / zítra / o víkendu, co je dobře hodnocené, v angličtině, pro děti, kde jsou vernisáže nebo výstavy zdarma. Triggery: "co dávají", "co v kině", "kam do kina", "program Světozor / Aero / Oko / Evald / Lucerna / Pilotů", "kdy hrajou", "do divadla", "vernisáž", "výstava", "artkina".
+description: Aktuální program pražských artových kin, divadel, artových koncertů a výstav z webu artkina (themolx.github.io/artkina). Použij, kdykoli se uživatel ptá, co dávají v kině, divadle nebo galerii v Praze, kdy a kde běží konkrétní film, co je dnes / zítra / o víkendu, co je dobře hodnocené, v angličtině, pro děti, kde jsou vernisáže nebo výstavy zdarma. Triggery: "co dávají", "co v kině", "kam do kina", "program Světozor / Aero / Oko / Evald / Lucerna / Pilotů", "kdy hrajou", "do divadla", "koncert", "experimentální hudba", "jazz", "Punctum", "vernisáž", "výstava", "artkina".
 ---
 
 # artkina
@@ -28,8 +28,8 @@ Skript potřebuje jen Python 3.9+ bez balíčků. Data stáhne z `https://themol
 - `--date`: `dnes` (výchozí), `zitra`, `vikend`, `tyden`, den v týdnu (`Pá`, `sobota`), `2026-12-03`, `3.12.`
 - `--days N`: kolik dní od `--date` (výchozí 1)
 - `--from 18:00`, `--to 21:00`: časové okno začátku
-- `--section kino|divadlo|vse`: výchozí `kino`. Divadlo jsou místa s `kind=stage`.
-- `--kind art,local,club,stage,multiplex`: bez této volby se berou všechna místa kromě multiplexů (stejně jako na webu). Když se uživatel ptá na CineStar nebo Cinema City, použij `--cinema` nebo `--kind multiplex`.
+- `--section kino|divadlo|koncerty|vse`: výchozí `kino`. Divadlo jsou místa s `kind=stage`, koncerty (artové: experiment, soudobá hudba, elektronika, jazz) místa s `kind=music`.
+- `--kind art,local,club,stage,music,multiplex`: bez této volby se berou všechna místa kromě multiplexů (stejně jako na webu). Když se uživatel ptá na CineStar nebo Cinema City, použij `--cinema` nebo `--kind multiplex`.
 - `--cinema TEXT` (lze opakovat): část názvu, bez diakritiky stačí (`oko`, `svetozor`, `pilotu`, `evald`)
 - `--film`, `--genre`, `--country`: podřetězec, diakritika se ignoruje
 - `--min-rating 70`: hodnocení z ČSFD v %. Filmy bez hodnocení (většina divadla) vypadnou.
