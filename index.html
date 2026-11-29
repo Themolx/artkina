@@ -81,6 +81,15 @@ nav.top .wrap { height: 64px; display: flex; align-items: center; gap: 22px; }
 .opt input { appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--c, var(--ink-3)); margin: 0; flex: none; }
 .opt input:checked { background: var(--c, var(--ink)); }
 .opt .cnt { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+.opt .only { background: none; border: 1px solid var(--rule); border-radius: 10px; padding: 2px 8px; font: 600 10px/1.2 Inter; color: var(--ink-3); cursor: pointer; opacity: 0; transition: opacity .2s, color .2s, border-color .2s; }
+.opt:hover .only, .opt .only:focus-visible { opacity: 1; }
+.opt .only:hover { color: var(--c); border-color: var(--c); }
+@media (hover: none) { .opt .only { opacity: 1; } }
+.prow .pc[data-only] { cursor: pointer; }
+.prow .pc[data-only]:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.cbox h3[data-only] { cursor: pointer; }
+.cbox h3[data-only]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.tag.eng { color: var(--ink-2); border-color: var(--ink-2); }
 .days { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 0 18px; border-bottom: 1px solid var(--rule); }
 .days .pill { height: 28px; padding: 0 12px; font-size: 12px; border-color: var(--rule); }
 .days .pill:hover { border-color: var(--accent); }
@@ -252,7 +261,9 @@ footer a { text-decoration: underline; }
     <div class="sel" data-sel="cinemas"><button class="pill" type="button">Kina <span class="n" id="nCin"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCin"></div></div>
     <div class="sel" data-sel="genres"><button class="pill" type="button">Žánr <span class="n" id="nGen"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGen"></div></div>
     <div class="sel" data-sel="countries"><button class="pill" type="button">Země <span class="n" id="nCou"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCou"></div></div>
+    <div class="sel" data-sel="cats"><button class="pill" type="button">Program <span class="n" id="nCat"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCat"></div></div>
     <button class="pill" type="button" id="fRate">Hodnocení 70 %+</button>
+    <button class="pill" type="button" id="fEng">English friendly</button>
     <button class="pill" type="button" id="fSubs">Jen titulky</button>
     <button class="pill" type="button" id="fPast">Skrýt proběhlé</button>
     <input class="search" id="q" type="search" placeholder="Hledat film, režiséra, herce…" autocomplete="off">
@@ -267,7 +278,7 @@ footer a { text-decoration: underline; }
 <footer>
   <div class="wrap">
     <span id="gen"></span>
-    <span>Data: <a href="https://www.csfd.cz/kino/1-praha/" target="_blank" rel="noopener">ČSFD</a> a weby kin. Neoficiální přehled.</span>
+    <span>Data: <a href="https://www.csfd.cz/kino/1-praha/" target="_blank" rel="noopener">ČSFD</a>, <a href="https://www.kinokinokino.cz" target="_blank" rel="noopener">kinokinokino</a> a weby kin. Neoficiální přehled.</span>
   </div>
 </footer>
 
@@ -342,21 +353,39 @@ const state = {
   countries: new Set(store.get("countries", [])),
   minRate: store.get("minRate", false),
   subs: store.get("subs", false),
+  eng: store.get("eng", false),
+  cats: new Set(store.get("cats", [])),
   hidePast: store.get("hidePast", true),
+  solo: null,
 };
+const bySlug = Object.fromEntries(cinemas.map(c => [c.slug, c]));
+const readHash = () => { const slug = decodeURIComponent((location.hash.match(/kino=([^&]+)/) || [])[1] || ""); state.solo = bySlug[slug]?.id || null; };
+readHash();
+addEventListener("hashchange", () => { readHash(); render(); });
+function setSolo(id) {
+  state.solo = id;
+  const url = id ? `#kino=${P.cinemas[id].slug}` : location.pathname + location.search;
+  history.replaceState(null, "", url);
+}
+const CATS = { "legendy": "legendy", "seniori": "senioři", "deti-rodina": "děti a rodina", "divadlo-v-kine": "divadlo v kině",
+  "premiery": "premiéry", "kino-gastro": "kino + gastro", "festivaly": "festivaly", "cestovatele": "cestovatelé" };
+const catLabel = c => CATS[c] || c.replace(/-/g, " ");
 const seen = store.get("seen", []);
 for (const c of cinemas) if (c.kind === "multiplex" && !seen.includes(c.id)) state.off.add(c.id);
 store.set("seen", cinemas.map(c => c.id));
 const persist = () => {
   store.set("view", state.view); store.set("off", [...state.off]); store.set("genres", [...state.genres]);
   store.set("countries", [...state.countries]); store.set("minRate", state.minRate); store.set("subs", state.subs); store.set("hidePast", state.hidePast);
+  store.set("eng", state.eng); store.set("cats", [...state.cats]);
 };
 
 /* filter predicates: `except` lets a facet count ignore its own filter */
 function passes(s, except) {
-  if (except !== "cinemas" && state.off.has(s.cinema)) return false;
+  if (except !== "cinemas" && (state.solo ? s.cinema !== state.solo : state.off.has(s.cinema))) return false;
   const f = film(s.film);
   if (state.subs && s.lang === "D") return false;
+  if (state.eng && !s.eng) return false;
+  if (except !== "cats" && state.cats.size && !(s.cats || []).some(c => state.cats.has(c))) return false;
   if (state.minRate && !(f.rating >= 70)) return false;
   if (except !== "genres" && state.genres.size && !(f.genres || []).some(g => state.genres.has(g))) return false;
   if (except !== "countries" && state.countries.size && !(f.countries || []).some(c => state.countries.has(c))) return false;
@@ -378,9 +407,11 @@ function tagList(s, f, { rating = true } = {}) {
   if (s?.is3d) t.push("3D");
   if (s?.hall) t.push(s.hall);
   if (s?.note && !s.soldOut) t.push(s.note);
+  for (const c of (s?.cats || []).slice(0, 1)) t.push(catLabel(c));
   for (const g of (f.genres || []).slice(0, 2)) t.push(g.toLowerCase());
   if (f.countries?.length) t.push(f.countries[0] + (f.countries.length > 1 ? " +" : ""));
-  let html = t.map(x => `<span class="tag">${esc(x)}</span>`).join("");
+  let html = (s?.eng ? `<span class="tag eng" title="${s.eng === "likely" ? "pravděpodobně v angličtině nebo s anglickými titulky" : "v angličtině nebo s anglickými titulky"}">ENG${s.eng === "likely" ? "?" : ""}</span>` : "")
+    + t.map(x => `<span class="tag">${esc(x)}</span>`).join("");
   if (rating && f.rating != null) html += `<span class="tag r">${f.rating} %</span>`;
   return html;
 }
@@ -388,8 +419,8 @@ function tagList(s, f, { rating = true } = {}) {
 function buyBtn(s) {
   if (isRunning(s)) return `<span class="buy running">Probíhá</span>`;
   if (s.soldOut && !isPast(s)) return `<span class="buy ghost">Vyprodáno</span>`;
-  if (s.ticket && !isPast(s)) return `<a class="buy" href="${esc(s.ticket)}" target="_blank" rel="noopener">${ticketIcon}Vstupenky</a>`;
-  return `<span class="buy ghost">Detail</span>`;
+  if (s.ticket && !isPast(s)) return `<a class="buy" href="${esc(s.ticket)}" target="_blank" rel="noopener">${ticketIcon}${esc(s.price || "Vstupenky")}</a>`;
+  return `<span class="buy ghost">${!isPast(s) && s.price ? esc(s.price) : "Detail"}</span>`;
 }
 
 /* ---------- grouping ---------- */
@@ -404,7 +435,7 @@ function buildItems(list) {
     const films = [...new Set(ss.map(s => s.film))];
     if (films.length < BLOCK_MIN || P.cinemas[ss[0].cinema].kind === "multiplex") continue;
     const id = "b-" + key.replace(/[^0-9a-z]/gi, "");
-    blocks.set(id, { id, date: ss[0].date, time: ss[0].time, cinema: ss[0].cinema, films, s: ss.find(x => x.ticket) || ss[0] });
+    blocks.set(id, { id, date: ss[0].date, time: ss[0].time, cinema: ss[0].cinema, films, s: ss.find(x => x.ticket) || ss[0], program: ss.find(x => x.program)?.program || "" });
     items.push({ kind: "block", id, date: ss[0].date, time: ss[0].time });
     ss.forEach(s => used.add(s));
   }
@@ -436,7 +467,7 @@ function rowFilm(it) {
   if (it.ss.length === 1) {
     return `<article class="prow${past ? " past" : ""}" style="--c:${c.color}" data-film="${esc(it.film)}">
       <div class="ph" data-c="${esc(c.short)}">${s.time}</div>
-      <div class="pc">${esc(c.l1)}<b>${esc(c.l2)}</b></div>
+      <div class="pc" data-only="${c.id}" title="Jen ${esc(c.short)}">${esc(c.l1)}<b>${esc(c.l2)}</b></div>
       <div class="pm"><div class="pt">${esc(f.title)}${orig}</div></div>
       <div class="tags">${tagList(s, f)}</div>
       ${buyBtn(s)}
@@ -455,6 +486,8 @@ function rowFilm(it) {
   </article>`;
 }
 
+const blockTitle = b => b.program || `Pásmo · ${b.films.length} filmů`;
+
 function blockTags(b) {
   const fs = b.films.map(film);
   const top = (arr) => { const m = new Map(); arr.forEach(x => m.set(x, (m.get(x) || 0) + 1)); return [...m].sort((a, z) => z[1] - a[1]).slice(0, 2).map(x => x[0]); };
@@ -466,8 +499,8 @@ function rowBlock(it) {
   const b = blocks.get(it.id), c = P.cinemas[b.cinema];
   return `<article class="prow${isPast(b.s) && !isRunning(b.s) ? " past" : ""}" style="--c:${c.color}" data-block="${b.id}">
     <div class="ph" data-c="${esc(c.short)}">${b.time}</div>
-    <div class="pc">${esc(c.l1)}<b>${esc(c.l2)}</b></div>
-    <div class="pm"><div class="pt">Pásmo · ${b.films.length} filmů</div><div class="sub">${b.films.map(id => esc(film(id).title)).join(" · ")}</div></div>
+    <div class="pc" data-only="${c.id}" title="Jen ${esc(c.short)}">${esc(c.l1)}<b>${esc(c.l2)}</b></div>
+    <div class="pm"><div class="pt">${esc(blockTitle(b))}</div><div class="sub">${b.films.map(id => esc(film(id).title)).join(" · ")}</div></div>
     <div class="tags">${blockTags(b)}</div>
     ${buyBtn(b.s)}
   </article>`;
@@ -522,7 +555,7 @@ function renderCinemas(list) {
   const order = cinemas.filter(c => by.has(c.id));
   if (!order.length) return "";
   return `<div class="cgrid">${order.map(c => `<section class="cbox" style="--c:${c.color}">
-      <h3>${esc(c.short)}</h3>
+      <h3 data-only="${c.id}" data-goto="program" title="Celý týden jen v ${esc(c.short)}">${esc(c.short)}</h3>
       ${c.address ? `<a class="addr" href="${esc(c.maps)}" target="_blank" rel="noopener">${esc(c.address)}</a>` : ""}
       ${[...groupBy(by.get(c.id), "film")].sort((a, b) => a[1][0].time.localeCompare(b[1][0].time)).map(([fid, ss]) => {
         const f = film(fid);
@@ -567,8 +600,8 @@ function openBlock(id) {
   $("#modal").innerHTML = `<button class="mclose" type="button" aria-label="Zavřít">×</button>
     <div class="mbody" style="grid-template-columns:1fr">
       <div style="--c:${c.color}">
-        <h2>Pásmo · ${b.films.length} filmů</h2>
-        <div class="orig" style="color:${c.color}">${esc(c.short)} · ${dayLabel(b.date)} ${b.time}${total ? ` · celkem asi ${total} min` : ""}</div>
+        <h2>${esc(blockTitle(b))}</h2>
+        <div class="orig" style="color:${c.color}">${esc([c.short, `${dayLabel(b.date)} ${b.time}`, b.program ? `pásmo ${b.films.length} filmů` : "", total ? `celkem asi ${total} min` : ""].filter(Boolean).join(" · "))}</div>
         <div class="mtags">${blockTags(b)}</div>
         <div class="blist">${b.films.map(fid => { const f = film(fid); return `<div class="bf" data-open="${esc(fid)}">
           <div><div class="t">${esc(f.title)}${f.originalTitle && f.originalTitle !== f.title ? `<small>${esc(f.originalTitle)}</small>` : ""}</div>
@@ -600,10 +633,10 @@ function renderPanels() {
     const list = cinemas.filter(c => c.kind === k);
     if (!list.length) return "";
     return `<h5>${label}<button type="button" data-kind="${k}">vše / nic</button></h5>` + list.map(c => `<label class="opt" style="--c:${c.color}">
-      <input type="checkbox" data-cin="${c.id}"${state.off.has(c.id) ? "" : " checked"}> ${esc(c.short)}<span class="cnt">${cinCount.get(c.id) || 0}</span></label>`).join("");
+      <input type="checkbox" data-cin="${c.id}"${(state.solo ? state.solo === c.id : !state.off.has(c.id)) ? " checked" : ""}> ${esc(c.short)}<span class="cnt">${cinCount.get(c.id) || 0}</span><button class="only" type="button" data-only="${c.id}">jen</button></label>`).join("");
   }).join("");
-  const onCin = cinemas.filter(c => !state.off.has(c.id)).length;
-  $("#nCin").textContent = onCin + "/" + cinemas.length;
+  const onCin = state.solo ? 1 : cinemas.filter(c => !state.off.has(c.id)).length;
+  $("#nCin").textContent = state.solo ? P.cinemas[state.solo].short : onCin + "/" + cinemas.length;
 
   const facetHTML = (m, sel, attr) => {
     const all = new Set([...m.keys(), ...sel]);
@@ -614,14 +647,29 @@ function renderPanels() {
   const cou = facet("countries", s => film(s.film).countries || []);
   $("#pGen").innerHTML = (state.genres.size ? `<h5>Žánry<button type="button" data-clear="genres">zrušit</button></h5>` : "<h5>Žánry</h5>") + facetHTML(gen, state.genres, "gen");
   $("#pCou").innerHTML = (state.countries.size ? `<h5>Země<button type="button" data-clear="countries">zrušit</button></h5>` : "<h5>Země</h5>") + facetHTML(cou, state.countries, "cou");
+  const cat = facet("cats", s => s.cats || []);
+  const catKeys = [...new Set([...cat.keys(), ...state.cats])].sort((a, b) => (cat.get(b)?.size || 0) - (cat.get(a)?.size || 0));
+  $("#pCat").innerHTML = (state.cats.size ? `<h5>Program<button type="button" data-clear="cats">zrušit</button></h5>` : "<h5>Program</h5>") + (catKeys.length
+    ? catKeys.map(k => `<label class="opt"><input type="checkbox" data-cat="${esc(k)}"${state.cats.has(k) ? " checked" : ""}> ${esc(catLabel(k))}<span class="cnt">${cat.get(k)?.size || 0}</span></label>`).join("")
+    : '<div class="opt" style="color:var(--ink-3)">Pro tenhle výběr nic</div>');
   $("#nGen").textContent = state.genres.size || "";
   $("#nCou").textContent = state.countries.size || "";
+  $("#nCat").textContent = state.cats.size || "";
   $("#fRate").classList.toggle("on", state.minRate);
+  $("#fEng").classList.toggle("on", state.eng);
   $("#fSubs").classList.toggle("on", state.subs);
   $("#fPast").classList.toggle("on", state.hidePast);
 
-  $("#active").innerHTML = [...[...state.genres].map(g => ["genres", g]), ...[...state.countries].map(c => ["countries", c])]
-    .map(([k, v]) => `<button class="chip-x" type="button" data-rm="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join("");
+  const chips = [...[...state.cats].map(c => ["cats", c, catLabel(c)]), ...[...state.genres].map(g => ["genres", g, g]), ...[...state.countries].map(c => ["countries", c, c])];
+  $("#active").innerHTML = (state.solo ? `<button class="chip-x" type="button" data-unsolo style="color:${P.cinemas[state.solo].color}">jen ${esc(P.cinemas[state.solo].short)}</button>` : "")
+    + chips.map(([k, v, label]) => `<button class="chip-x" type="button" data-rm="${k}" data-v="${esc(v)}">${esc(label)}</button>`).join("");
+}
+
+function solo(id, goto) {
+  setSolo(id);
+  if (goto) state.view = goto;
+  document.querySelectorAll(".sel").forEach(s => s.classList.remove("open"));
+  persist(); render(); scrollTo({ top: 0 });
 }
 
 function render() {
@@ -647,10 +695,15 @@ $("#days").addEventListener("click", e => {
   else { state.day = b.dataset.day; render(); }
 });
 $("#filters").addEventListener("click", e => {
+  const only = e.target.closest("[data-only]");
+  if (only) { e.preventDefault(); return solo(only.dataset.only); }
+  if (e.target.closest("[data-unsolo]")) { setSolo(null); render(); return; }
+  if (e.target.closest("#fEng")) { state.eng = !state.eng; persist(); render(); return; }
   const selBtn = e.target.closest(".sel > .pill");
   if (selBtn) { const sel = selBtn.parentElement; const open = !sel.classList.contains("open"); document.querySelectorAll(".sel").forEach(s => s.classList.remove("open")); sel.classList.toggle("open", open); return; }
   const kind = e.target.closest("[data-kind]");
   if (kind) {
+    setSolo(null);
     const ids = cinemas.filter(c => c.kind === kind.dataset.kind).map(c => c.id);
     const anyOff = ids.some(id => state.off.has(id));
     ids.forEach(id => anyOff ? state.off.delete(id) : state.off.add(id));
@@ -664,7 +717,13 @@ $("#filters").addEventListener("click", e => {
 });
 $("#filters").addEventListener("change", e => {
   const t = e.target;
+  if (t.dataset.cin && state.solo) {
+    // leaving solo mode: start from "only the solo cinema" and apply this toggle on top
+    state.off = new Set(cinemas.filter(c => c.id !== state.solo).map(c => c.id));
+    setSolo(null);
+  }
   if (t.dataset.cin) t.checked ? state.off.delete(t.dataset.cin) : state.off.add(t.dataset.cin);
+  else if (t.dataset.cat) t.checked ? state.cats.add(t.dataset.cat) : state.cats.delete(t.dataset.cat);
   else if (t.dataset.gen) t.checked ? state.genres.add(t.dataset.gen) : state.genres.delete(t.dataset.gen);
   else if (t.dataset.cou) t.checked ? state.countries.add(t.dataset.cou) : state.countries.delete(t.dataset.cou);
   else return;
@@ -677,6 +736,8 @@ document.addEventListener("click", e => { if (!e.target.closest(".sel")) documen
 $("#q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); render(); });
 main.addEventListener("click", e => {
   if (e.target.closest("a")) return;
+  const only = e.target.closest("[data-only]");
+  if (only) return solo(only.dataset.only, only.dataset.goto);
   const bl = e.target.closest("[data-block]");
   if (bl) return openBlock(bl.dataset.block);
   const el = e.target.closest("[data-film]");

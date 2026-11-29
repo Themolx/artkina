@@ -15,7 +15,7 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred, letka, mlp, svepomoc  # noqa: E402
+from sources import alfred, kinokinokino, letka, mlp, svepomoc  # noqa: E402
 
 EXTRA_SOURCES = [alfred, letka, mlp, svepomoc]
 FILL_FROM_CSFD = ("rating", "ratingCount", "genres", "countries", "year", "directors", "actors", "poster", "plot", "originalTitle", "duration")
@@ -229,8 +229,31 @@ async def main(period: str, everything: bool, concurrency: int):
         if not screenings:
             raise SystemExit("ČSFD nevrátilo žádné projekce (Anubis nebo změna HTML), data nepřepisuju")
 
-        wanted = {s["film"] for s in screenings
-                  if everything or cinemas[s["cinema"]]["kind"] != "multiplex"}
+        start = date.today().isoformat()
+        end = max([s["date"] for s in screenings] + [(date.today() + timedelta(days=6)).isoformat()])
+        extra_films = {}
+        for src in EXTRA_SOURCES:
+            try:
+                res = src.scrape(start, end)
+            except Exception as e:  # noqa: BLE001
+                print(f"  ! {src.__name__}: {e}")
+                continue
+            venues = res.get("cinemas") or {res["cinema"]["id"]: res["cinema"]}
+            cinemas.update(venues)
+            extra_films.update(res["films"])
+            screenings.extend(res["screenings"])
+            label = res["cinema"]["name"] if "cinema" in res else f"{src.__name__} ({len(venues)} míst)"
+            print(f"  {label}: {len(res['screenings'])} termínů")
+
+        known = {fid: {"title": t} for fid, (t, _) in titles.items()} | extra_films
+        new_csfd, kkk_films, st = kinokinokino.merge(kinokinokino.fetch(), cinemas, known, screenings, start, end)
+        titles.update(new_csfd)
+        extra_films.update(kkk_films)
+        print(f"  kinokinokino: {st['enriched']} doplněno, {st['added']} přidáno ({len(new_csfd)} nových filmů z ČSFD)"
+              + (f", neznámá místa: {sorted(st['unknown_venue'])}" if st["unknown_venue"] else ""))
+
+        wanted = {s["film"] for s in screenings if s["film"] in titles and (
+                  everything or cinemas[s["cinema"]]["kind"] != "multiplex")}
         todo = [fid for fid in wanted if cache.get(fid, {}).get("v") != FILM_V]
         print(f"  detaily filmů: {len(wanted)} potřeba, {len(todo)} nových")
 
@@ -265,21 +288,9 @@ async def main(period: str, everything: bool, concurrency: int):
     for fid, (title, furl) in titles.items():
         films[fid] = cache.get(fid) or {"id": fid, "title": title, "url": furl}
 
-    start = date.today().isoformat()
-    end = max([s["date"] for s in screenings] + [(date.today() + timedelta(days=6)).isoformat()])
-    for src in EXTRA_SOURCES:
-        try:
-            res = src.scrape(start, end)
-        except Exception as e:  # noqa: BLE001
-            print(f"  ! {src.__name__}: {e}")
-            continue
-        cinemas[res["cinema"]["id"]] = res["cinema"]
-        matched = enrich_from_csfd(res["films"], films)
-        if matched:
-            print(f"  {res['cinema']['name']}: {matched} filmů doplněno z ČSFD")
-        films.update(res["films"])
-        screenings.extend(res["screenings"])
-        print(f"  {res['cinema']['name']}: {len(res['screenings'])} termínů")
+    matched = enrich_from_csfd(extra_films, films)
+    print(f"  vlastní zdroje: {matched} filmů doplněno z ČSFD podle názvu")
+    films.update(extra_films)
     screenings.sort(key=lambda s: (s["date"], s["time"]))
 
     out = {
