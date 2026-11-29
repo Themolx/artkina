@@ -164,20 +164,31 @@ async def open_page(ctx):
     return page
 
 
-async def fetch(page, url: str) -> str:
+PROGRAM_READY = "section.updated-box-cinema, #snippet--cinemas"
+FILM_READY = ".film-info-content, script[type='application/ld+json']"
+
+
+async def describe(page) -> str:
+    try:
+        text = re.sub(r"\s+", " ", await page.inner_text("body"))[:300]
+        return f"title={await page.title()!r} body={text!r}"
+    except Exception as e:  # noqa: BLE001
+        return f"(nelze přečíst stránku: {e})"
+
+
+async def fetch(page, url: str, ready: str) -> str:
+    # Anubis challenge page has its own <h1>; wait for real content so the PoW can finish and redirect.
     for attempt in range(3):
         try:
-            await page.goto(url, wait_until="domcontentloaded", timeout=40000)
-            await page.wait_for_selector("h1", timeout=25000)
-            html = await page.content()
-            if "Anubis" in html[:5000] and "Oh noes" in html:
-                raise RuntimeError("Anubis reject")
-            return html
+            await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            await page.wait_for_selector(ready, state="attached", timeout=90000)
+            return await page.content()
         except Exception as e:  # noqa: BLE001
+            info = await describe(page)
             if attempt == 2:
-                raise
-            print(f"  retry {url}: {e}")
-            await asyncio.sleep(2 + attempt * 3)
+                raise RuntimeError(f"{url}: {e}; {info}") from e
+            print(f"  retry {url}: {type(e).__name__}; {info}")
+            await asyncio.sleep(3 + attempt * 5)
 
 
 async def main(period: str, everything: bool, concurrency: int):
@@ -191,7 +202,7 @@ async def main(period: str, everything: bool, concurrency: int):
         page = await open_page(ctx)
         url = f"{BASE}/kino/1-praha/?period={period}"
         print(f"program: {url}")
-        cinemas, screenings, titles = parse_program(await fetch(page, url))
+        cinemas, screenings, titles = parse_program(await fetch(page, url, PROGRAM_READY))
         print(f"  {len(cinemas)} kin, {len(screenings)} projekcí, {len(titles)} filmů")
         if not screenings:
             raise SystemExit("ČSFD nevrátilo žádné projekce (Anubis nebo změna HTML), data nepřepisuju")
@@ -212,7 +223,7 @@ async def main(period: str, everything: bool, concurrency: int):
                 fid = queue.get_nowait()
                 title, furl = titles[fid]
                 try:
-                    cache[fid] = parse_film(await fetch(pg, furl), fid, title, furl)
+                    cache[fid] = parse_film(await fetch(pg, furl, FILM_READY), fid, title, furl)
                 except Exception as e:  # noqa: BLE001
                     print(f"  ! {title}: {e}")
                 done += 1
