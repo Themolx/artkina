@@ -15,7 +15,7 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred, artmap, kinokinokino, letka, mlp, svepomoc  # noqa: E402
+from sources import alfred, artmap, jlbjlt, kinokinokino, letka, mlp, svepomoc  # noqa: E402
 EXHIBITION_DAYS = 30
 
 EXTRA_SOURCES = [alfred, letka, mlp, svepomoc]
@@ -252,6 +252,17 @@ async def main(period: str, everything: bool, concurrency: int):
         extra_films.update(kkk_films)
         print(f"  kinokinokino: {st['enriched']} doplněno, {st['added']} přidáno ({len(new_csfd)} nových filmů z ČSFD)"
               + (f", neznámá místa: {sorted(st['unknown_venue'])}" if st["unknown_venue"] else ""))
+
+        try:
+            jpage = await open_page(ctx)
+            jres = await jlbjlt.scrape(jpage, start, end)
+            await jpage.close()
+            cinemas.update(jres.get("cinemas", {}))
+            extra_films.update(jres["films"])
+            screenings.extend(jres["screenings"])
+            print(f"  jlbjlt.net: {len(jres['cinemas'])} míst, {len(jres['screenings'])} termínů")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! jlbjlt: {e}")
 
         wanted = {s["film"] for s in screenings if s["film"] in titles and (
                   everything or cinemas[s["cinema"]]["kind"] != "multiplex")}
