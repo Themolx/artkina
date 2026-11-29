@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artová kina Praha</title>
+<meta name="description" content="Program pražských artových kin na celý týden v jednom seznamu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #ffffff;
+  --bg-2: #f3f3f3;
+  --ink: #090909;
+  --ink-2: #535353;
+  --ink-3: #9d9d9d;
+  --rule: #e7e7e7;
+  --nav: #090909;
+  --nav-ink: #ffffff;
+  --pill: #090909;
+  --tag: #b5b5b5;
+  --modal: #ffffff;
+  --scrim: rgba(9,9,9,.55);
+  --accent: #0075f2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1d1d1d; --bg-2: #262626; --ink: #ffffff; --ink-2: #b5b5b5; --ink-3: #737373;
+    --rule: #2e2e2e; --nav: #090909; --nav-ink: #ffffff; --pill: #b5b5b5; --tag: #737373;
+    --modal: #222222; --scrim: rgba(0,0,0,.7); --accent: #248bfb;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1d1d1d; --bg-2: #262626; --ink: #ffffff; --ink-2: #b5b5b5; --ink-3: #737373;
+  --rule: #2e2e2e; --nav: #090909; --nav-ink: #ffffff; --pill: #b5b5b5; --tag: #737373;
+  --modal: #222222; --scrim: rgba(0,0,0,.7); --accent: #248bfb;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink-2); font: 400 16px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; color: inherit; }
+.wrap { max-width: 1520px; margin: 0 auto; padding: 0 40px; }
+
+/* nav */
+nav.top { background: var(--nav); color: var(--nav-ink); position: sticky; top: 0; z-index: 30; }
+nav.top .wrap { height: 64px; display: flex; align-items: center; gap: 22px; }
+.logo { display: flex; align-items: center; gap: 12px; font: 700 22px/1 Inter; letter-spacing: -.6px; color: #fff; }
+.logo svg { width: 38px; height: 20px; }
+.logo small { font: 500 12px/1 Inter; color: #9d9d9d; letter-spacing: 0; margin-left: 2px; }
+.views { margin-left: auto; display: flex; gap: 22px; }
+.views button { background: none; border: 0; padding: 4px 0; cursor: pointer; font: 600 15px Inter; color: #9d9d9d; letter-spacing: -.2px; transition: color .3s; }
+.views button:hover, .views button[aria-pressed="true"] { color: #fff; }
+.icon-btn { background: none; border: 0; color: #fff; cursor: pointer; padding: 6px; display: grid; place-items: center; transition: color .3s; }
+.icon-btn:hover { color: var(--accent); }
+
+/* filters */
+.filters { padding: 22px 0 6px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sel { position: relative; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 15px; border: 1px solid var(--pill); border-radius: 17px;
+  background: transparent; font: 500 13px/1 Inter; letter-spacing: -.2px; color: var(--ink-2); cursor: pointer; white-space: nowrap; transition: color .3s, border-color .3s;
+}
+.pill:hover { color: var(--accent); border-color: var(--accent); }
+.pill[aria-pressed="true"], .pill.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.pill .n { font-weight: 600; }
+.pill svg { width: 10px; height: 10px; }
+.search { width: 240px; height: 34px; border: 1px solid var(--pill); border-radius: 17px; background: transparent; padding: 0 15px; font: 500 13px Inter; color: var(--ink); outline: none; }
+.search:focus { border-color: var(--accent); }
+.search::placeholder { color: var(--ink-3); }
+.panel {
+  position: absolute; top: 42px; left: 0; z-index: 25; min-width: 280px; max-height: 70vh; overflow: auto; background: var(--modal); border: 1px solid var(--rule);
+  border-radius: 14px; padding: 12px 8px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.45); display: none;
+}
+.sel.open .panel { display: block; }
+.panel h5 { margin: 10px 10px 4px; font: 600 10px/1 Inter; letter-spacing: .6px; text-transform: uppercase; color: var(--ink-3); display: flex; justify-content: space-between; }
+.panel h5 button { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ink-3); text-decoration: underline; }
+.opt { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; cursor: pointer; font: 500 14px Inter; color: var(--ink); }
+.opt:hover { background: var(--bg-2); }
+.opt input { appearance: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--c, var(--ink-3)); margin: 0; flex: none; }
+.opt input:checked { background: var(--c, var(--ink)); }
+.opt .cnt { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+.days { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 0 18px; border-bottom: 1px solid var(--rule); }
+.days .pill { height: 28px; padding: 0 12px; font-size: 12px; border-color: var(--rule); }
+.days .pill:hover { border-color: var(--accent); }
+.active-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-x { display: inline-flex; gap: 6px; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: var(--bg-2); border: 0; font: 500 12px Inter; color: var(--ink); cursor: pointer; }
+.chip-x::after { content: "×"; color: var(--ink-3); font-size: 14px; }
+.summary { margin-left: auto; font: 500 13px Inter; color: var(--ink-3); }
+
+/* program list */
+main { padding-bottom: 100px; min-height: 60vh; }
+.pday { display: grid; grid-template-columns: 160px 1fr; border-bottom: 1px solid var(--rule); scroll-margin-top: 70px; }
+.pday > h2 { margin: 0; padding: 16px 0; font: 700 30px/34px Inter; letter-spacing: -.8px; color: var(--ink); }
+.pday > h2 span { position: sticky; top: 84px; display: block; }
+.prow {
+  --c: var(--accent);
+  display: grid; grid-template-columns: 105px 64px minmax(0, 1fr) auto 128px; align-items: center; gap: 0 14px;
+  padding: 16px 0; border-bottom: 1px solid var(--rule); cursor: pointer; color: var(--ink); transition: color .3s;
+}
+.pday .prow:last-child { border-bottom: 0; }
+.prow:hover { color: var(--c); }
+.prow .ph { font: 700 30px/34px Inter; letter-spacing: -1px; font-variant-numeric: proportional-nums; }
+.prow .pc { font: 600 10px/1.1 Inter; letter-spacing: .1px; color: var(--ink-3); text-transform: none; transition: color .3s; }
+.prow .pc b { display: block; font-weight: 700; color: var(--c); }
+.prow .pt { font: 700 30px/34px Inter; letter-spacing: -.6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.prow .pt small { font: 500 15px Inter; letter-spacing: -.2px; color: var(--ink-3); margin-left: 10px; }
+.tags { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; max-width: 330px; }
+.tag { border: 1px solid var(--tag); border-radius: 10px; color: var(--tag); font: 500 10px/9px Inter; letter-spacing: .3px; padding: 5px 7px; white-space: nowrap; transition: color .3s, border-color .3s; }
+.prow:hover .tag { border-color: var(--c); color: var(--c); }
+.tag.r { color: var(--ink-2); border-color: var(--ink-2); font-weight: 600; }
+.buy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 110px; height: 30px; padding: 0 15px;
+  border: 1px solid var(--pill); border-radius: 17px; font: 500 13px Inter; letter-spacing: -.2px; color: var(--ink-2); transition: color .3s, border-color .3s; justify-self: end; white-space: nowrap; }
+.buy svg { width: 14px; height: 14px; }
+.prow:hover .buy, .buy:hover { border-color: var(--c); color: var(--c); }
+.buy.ghost { border-color: var(--rule); color: var(--ink-3); }
+.buy.running { background: var(--c); border-color: var(--c); color: #fff; }
+.prow.past { opacity: .35; }
+.now-mark { height: 0; border-top: 2px solid var(--accent); position: relative; margin: -1px 0; }
+.now-mark span { position: absolute; left: 0; top: -10px; background: var(--accent); color: #fff; font: 700 10px/1 Inter; padding: 4px 7px; border-radius: 9px; letter-spacing: .3px; }
+.empty { padding: 120px 0; text-align: center; font: 700 30px/34px Inter; letter-spacing: -.8px; color: var(--ink-3); }
+
+/* films grid */
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 40px 24px; padding-top: 26px; }
+.fcard { cursor: pointer; color: var(--ink); }
+.fimg { aspect-ratio: 2/3; background: var(--bg-2); border-radius: 4px; overflow: hidden; position: relative; margin-bottom: 12px; }
+.fimg img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s; }
+.fcard:hover .fimg img { transform: scale(1.03); }
+.fimg .fb { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; font: 700 20px/1.1 Inter; letter-spacing: -.5px; color: var(--ink-3); }
+.fimg .rt { position: absolute; top: 10px; right: 10px; background: var(--bg); color: var(--ink); font: 700 12px/1 Inter; padding: 6px 8px; border-radius: 12px; }
+.fcard h3 { margin: 0; font: 700 20px/24px Inter; letter-spacing: -.5px; transition: color .3s; }
+.fcard:hover h3 { color: var(--accent); }
+.fmeta { font: 500 12px/1.4 Inter; color: var(--ink-3); margin: 4px 0 10px; }
+.fslots { display: flex; flex-direction: column; gap: 3px; font: 500 13px Inter; color: var(--ink-2); }
+.fslots div { display: flex; gap: 8px; align-items: baseline; }
+.fslots b { color: var(--c); font-weight: 700; min-width: 70px; }
+.fslots span { font-variant-numeric: tabular-nums; }
+
+/* cinemas */
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0 40px; }
+.cbox { padding: 26px 0; border-bottom: 1px solid var(--rule); }
+.cbox h3 { margin: 0; font: 700 30px/34px Inter; letter-spacing: -.8px; color: var(--c); }
+.cbox .addr { font: 500 12px Inter; color: var(--ink-3); display: inline-block; margin: 4px 0 14px; }
+.cbox .addr:hover { color: var(--c); }
+.cl { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 8px 0; border-top: 1px solid var(--rule); cursor: pointer; color: var(--ink); transition: color .3s; }
+.cl:hover { color: var(--c); }
+.cl .t { font: 700 16px/20px Inter; letter-spacing: -.3px; }
+.cl .m { font: 500 12px Inter; color: var(--ink-3); }
+.cl .tm { font: 700 16px Inter; letter-spacing: -.4px; text-align: right; white-space: nowrap; }
+.cl .tm .past { color: var(--ink-3); font-weight: 500; text-decoration: line-through; }
+
+/* modal */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; display: none; }
+.modal { position: fixed; inset: 40px; max-width: 1040px; margin: 0 auto; background: var(--modal); border-radius: 14px; z-index: 50; overflow: auto; display: none; }
+body.modal-on .scrim, body.modal-on .modal { display: block; }
+body.modal-on { overflow: hidden; }
+.mclose { position: sticky; top: 0; float: right; margin: 16px 16px 0 0; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--pill); background: var(--modal); cursor: pointer; font-size: 22px; line-height: 1; color: var(--ink-2); transition: color .3s, border-color .3s; z-index: 2; }
+.mclose:hover { color: var(--accent); border-color: var(--accent); }
+.mbody { display: grid; grid-template-columns: 300px 1fr; gap: 40px; padding: 40px; }
+.mbody .fimg { margin: 0; }
+.mbody h2 { margin: 0; font: 700 44px/46px Inter; letter-spacing: -1.4px; color: var(--ink); }
+.mbody .orig { font: 500 18px Inter; color: var(--ink-3); margin-top: 6px; letter-spacing: -.3px; }
+.mtags { display: flex; gap: 5px; flex-wrap: wrap; margin: 18px 0; }
+.mtags .tag { color: var(--ink-2); border-color: var(--ink-2); }
+.plot { font: 400 16px/1.6 Inter; color: var(--ink-2); margin: 0 0 18px; max-width: 62ch; }
+.crew { font: 500 14px/1.7 Inter; color: var(--ink-3); }
+.crew b { color: var(--ink); font-weight: 600; }
+.mh { font: 700 24px/1 Inter; letter-spacing: -.8px; color: var(--ink); margin: 34px 0 6px; }
+.mrow { --c: var(--accent); display: grid; grid-template-columns: 110px 70px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); color: var(--ink); }
+.mrow .d { font: 600 13px Inter; color: var(--ink-3); }
+.mrow .h { font: 700 20px Inter; letter-spacing: -.6px; }
+.mrow .c { font: 700 15px Inter; color: var(--c); }
+.mrow .buy { min-width: 100px; }
+.mrow:hover .buy { border-color: var(--c); color: var(--c); }
+.mrow.past { opacity: .35; }
+.mlink { display: inline-block; margin-top: 22px; font: 600 13px Inter; color: var(--accent); }
+
+footer { border-top: 1px solid var(--rule); padding: 26px 0 50px; font: 500 12px Inter; color: var(--ink-3); }
+footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+footer a { text-decoration: underline; }
+
+@media (max-width: 1150px) {
+  .wrap { padding: 0 16px; }
+  .views { gap: 14px; }
+  .views button { font-size: 14px; }
+  .logo small { display: none; }
+  .pday { grid-template-columns: 1fr; }
+  .pday > h2 { padding: 22px 0 4px; font-size: 24px; line-height: 28px; }
+  .pday > h2 span { position: static; }
+  .prow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "meta buy" "title buy" "tags buy"; gap: 4px 12px; padding: 14px 0; }
+  .prow .ph { grid-area: meta; font: 500 12px/12px Inter; letter-spacing: 0; display: inline; }
+  .prow .pc { display: none; }
+  .prow .ph::after { content: attr(data-c); color: var(--c); font-weight: 700; margin-left: 8px; }
+  .prow .pt { grid-area: title; font-size: 17px; line-height: 21px; letter-spacing: -.3px; white-space: normal; }
+  .prow .pt small { display: none; }
+  .prow .tags { grid-area: tags; justify-content: flex-start; max-width: none; margin-top: 4px; }
+  .prow .buy { grid-area: buy; min-width: 0; padding: 0 12px; font-size: 12px; }
+  .search { width: 100%; order: 10; }
+  .summary { width: 100%; margin: 0; }
+  .fgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 14px; }
+  .fcard h3 { font-size: 16px; line-height: 20px; }
+  .cgrid { grid-template-columns: 1fr; }
+  .modal { inset: 0; border-radius: 0; }
+  .mbody { grid-template-columns: 1fr; padding: 24px 16px 40px; gap: 22px; }
+  .mbody .fimg { width: 160px; }
+  .mbody h2 { font-size: 32px; line-height: 34px; letter-spacing: -1px; }
+  .mrow { grid-template-columns: 70px 50px 1fr auto; }
+  .panel { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; max-height: 70vh; }
+}
+</style>
+</head>
+<body>
+<nav class="top">
+  <div class="wrap">
+    <a class="logo" href="./" aria-label="Artová kina Praha">
+      <svg viewBox="0 0 38 20" fill="none" aria-hidden="true"><path d="M1 10C6 3.5 12 1 19 1s13 2.5 18 9c-5 6.5-11 9-18 9S6 16.5 1 10Z" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="10" r="5" fill="currentColor"/></svg>
+      Artová kina <small>Praha</small>
+    </a>
+    <div class="views" id="views">
+      <button type="button" data-v="program">Program</button>
+      <button type="button" data-v="films">Filmy</button>
+      <button type="button" data-v="cinemas">Kina</button>
+    </div>
+    <button class="icon-btn" id="theme" type="button" aria-label="Přepnout světlý a tmavý režim">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</nav>
+
+<div class="wrap">
+  <div class="filters" id="filters">
+    <div class="sel" data-sel="cinemas"><button class="pill" type="button">Kina <span class="n" id="nCin"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCin"></div></div>
+    <div class="sel" data-sel="genres"><button class="pill" type="button">Žánr <span class="n" id="nGen"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGen"></div></div>
+    <div class="sel" data-sel="countries"><button class="pill" type="button">Země <span class="n" id="nCou"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCou"></div></div>
+    <button class="pill" type="button" id="fRate">Hodnocení 70 %+</button>
+    <button class="pill" type="button" id="fSubs">Jen titulky</button>
+    <button class="pill" type="button" id="fPast">Skrýt proběhlé</button>
+    <input class="search" id="q" type="search" placeholder="Hledat film, režiséra, herce…" autocomplete="off">
+    <div class="active-filters" id="active"></div>
+    <span class="summary" id="summary"></span>
+  </div>
+  <div class="days" id="days"></div>
+</div>
+
+<main class="wrap" id="main"></main>
+
+<footer>
+  <div class="wrap">
+    <span id="gen"></span>
+    <span>Data: <a href="https://www.csfd.cz/kino/1-praha/" target="_blank" rel="noopener">ČSFD</a> a weby kin. Neoficiální přehled.</span>
+  </div>
+</footer>
+
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+
+<script src="data/program.js"></script>
+<script>
+(() => {
+const P = window.PROGRAM;
+const $ = (s, r = document) => r.querySelector(s);
+const main = $("#main");
+if (!P) { main.innerHTML = '<div class="empty">Zatím žádná data</div>'; return; }
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("artkina2:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("artkina2:" + k, JSON.stringify(v)); } catch {} },
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseDay = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const DOW = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"];
+const DOW_L = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"];
+
+/* cinema colors: Aerokina palette where known */
+const COLORS = {
+  "bio-oko": "#0075f2", "kino-aero": "#0ecc83", "kino-svetozor": "#ea2323", "kino-lucerna": "#ed7e23",
+  "pritomnost-boutique-cinema": "#9d9d9d", "bio-central": "#5e78f2", "kino-ponrepo": "#c79a3b",
+  "komorni-kino-evald": "#c2185b", "kino-mat": "#9b59e0", "edison-filmhub": "#e0b000", "kino-atlas": "#19a9b5",
+  "kino-pilotu": "#c06c2c", "kino-kavalirka": "#5f9e2f", "dlabacov": "#7f8cff", "kino-35": "#3b5bdb",
+  "alfred-ve-dvore": "#ff2bd6",
+};
+const hashColor = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 45% 50%)`; };
+const SHORT = {
+  "Komorní kino Evald": "Evald", "Přítomnost Boutique Cinema": "Přítomnost", "Edison Filmhub": "Edison",
+  "Kino Pilotů": "Pilotů", "Modřanský biograf": "Modřanský biograf", "Alfred ve dvoře": "Alfred ve dvoře",
+};
+const short = n => SHORT[n] || n.replace(/^Kino\s+/, "").replace(/^Cinema City\s+/, "CC ").replace(/^CineStar Praha\s*-\s*/, "CineStar ").replace(/^Premiere Cinemas Praha\s+/, "Premiere ");
+const KINDS = [["art", "Artová kina"], ["stage", "Divadla a sály"], ["local", "Sousedská kina"], ["multiplex", "Multiplexy"]];
+const KIND_ORDER = Object.fromEntries(KINDS.map(([k], i) => [k, i]));
+
+const cinemas = Object.values(P.cinemas).sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.name.localeCompare(b.name, "cs"));
+for (const c of cinemas) {
+  c.short = short(c.name);
+  c.color = COLORS[c.slug] || (c.kind === "multiplex" ? "#737373" : c.kind === "local" ? "#8a8a8a" : hashColor(c.slug));
+  const parts = c.short.split(" ");
+  c.l1 = parts.length > 1 ? parts.slice(0, -1).join(" ") : "";
+  c.l2 = parts[parts.length - 1];
+}
+
+const todayD = new Date();
+const today = isoDay(todayD);
+const tomorrow = isoDay(new Date(todayD.getFullYear(), todayD.getMonth(), todayD.getDate() + 1));
+const film = id => P.films[id] || { id, title: "?" };
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const isPast = s => s.date < today || (s.date === today && mins(s.time) < nowMin() - 5);
+const isRunning = s => { if (s.date !== today) return false; const d = film(s.film).duration || 100; const n = nowMin(); return mins(s.time) <= n && n < mins(s.time) + d; };
+const dayLabel = d => d === today ? "Dnes" : d === tomorrow ? "Zítra" : (() => { const x = parseDay(d); return `${DOW[x.getDay()]} ${pad(x.getDate())}/${pad(x.getMonth() + 1)}`; })();
+
+const upcoming = P.screenings.filter(s => s.date >= today);
+const days = [...new Set(upcoming.map(s => s.date))].sort();
+
+const state = {
+  view: store.get("view", "program"),
+  day: days[0] || today,
+  q: "",
+  off: new Set(store.get("off", cinemas.filter(c => c.kind === "multiplex").map(c => c.id))),
+  genres: new Set(store.get("genres", [])),
+  countries: new Set(store.get("countries", [])),
+  minRate: store.get("minRate", false),
+  subs: store.get("subs", false),
+  hidePast: store.get("hidePast", true),
+};
+const seen = store.get("seen", []);
+for (const c of cinemas) if (c.kind === "multiplex" && !seen.includes(c.id)) state.off.add(c.id);
+store.set("seen", cinemas.map(c => c.id));
+const persist = () => {
+  store.set("view", state.view); store.set("off", [...state.off]); store.set("genres", [...state.genres]);
+  store.set("countries", [...state.countries]); store.set("minRate", state.minRate); store.set("subs", state.subs); store.set("hidePast", state.hidePast);
+};
+
+/* filter predicates: `except` lets a facet count ignore its own filter */
+function passes(s, except) {
+  if (except !== "cinemas" && state.off.has(s.cinema)) return false;
+  const f = film(s.film);
+  if (state.subs && s.lang === "D") return false;
+  if (state.minRate && !(f.rating >= 70)) return false;
+  if (except !== "genres" && state.genres.size && !(f.genres || []).some(g => state.genres.has(g))) return false;
+  if (except !== "countries" && state.countries.size && !(f.countries || []).some(c => state.countries.has(c))) return false;
+  if (state.hidePast && isPast(s)) return false;
+  if (state.q) {
+    const c = P.cinemas[s.cinema];
+    const hay = [f.title, f.originalTitle, ...(f.directors || []), ...(f.actors || []), ...(f.countries || []), ...(f.genres || []), c.name].join(" ").toLowerCase();
+    if (!state.q.split(/\s+/).every(w => hay.includes(w))) return false;
+  }
+  return true;
+}
+
+const ticketIcon = '<svg viewBox="0 0 16 16" fill="none"><path d="M2 5.5V4h12v1.5a2.5 2.5 0 0 0 0 5V12H2v-1.5a2.5 2.5 0 0 0 0-5Z" stroke="currentColor" stroke-width="1.3"/></svg>';
+
+function tagList(s, f, { rating = true } = {}) {
+  const t = [];
+  if (s?.lang === "T") t.push("titulky");
+  if (s?.lang === "D") t.push("dabing");
+  if (s?.is3d) t.push("3D");
+  if (s?.hall) t.push(s.hall);
+  if (s?.note && !s.soldOut) t.push(s.note);
+  for (const g of (f.genres || []).slice(0, 2)) t.push(g.toLowerCase());
+  if (f.countries?.length) t.push(f.countries[0] + (f.countries.length > 1 ? " +" : ""));
+  let html = t.map(x => `<span class="tag">${esc(x)}</span>`).join("");
+  if (rating && f.rating != null) html += `<span class="tag r">${f.rating} %</span>`;
+  return html;
+}
+
+function buyBtn(s) {
+  if (isRunning(s)) return `<span class="buy running">Probíhá</span>`;
+  if (s.soldOut && !isPast(s)) return `<span class="buy ghost">Vyprodáno</span>`;
+  if (s.ticket && !isPast(s)) return `<a class="buy" href="${esc(s.ticket)}" target="_blank" rel="noopener">${ticketIcon}Vstupenky</a>`;
+  return `<span class="buy ghost">Detail</span>`;
+}
+
+/* ---------- views ---------- */
+function renderProgram(list) {
+  const byDay = new Map();
+  for (const s of list) { if (!byDay.has(s.date)) byDay.set(s.date, []); byDay.get(s.date).push(s); }
+  const nm = nowMin();
+  let html = "";
+  for (const [d, rows] of byDay) {
+    html += `<section class="pday" id="d-${d}"><h2><span>${dayLabel(d)}</span></h2><div>`;
+    let nowPlaced = d !== today;
+    for (const s of rows) {
+      const f = film(s.film), c = P.cinemas[s.cinema];
+      if (!nowPlaced && mins(s.time) > nm) { html += `<div class="now-mark"><span>${pad(Math.floor(nm / 60))}:${pad(nm % 60)}</span></div>`; nowPlaced = true; }
+      const orig = f.originalTitle && f.originalTitle !== f.title ? `<small>${esc(f.originalTitle)}</small>` : "";
+      html += `<article class="prow${isPast(s) && !isRunning(s) ? " past" : ""}" style="--c:${c.color}" data-film="${esc(s.film)}">
+        <div class="ph" data-c="${esc(c.short)}">${s.time}</div>
+        <div class="pc">${esc(c.l1)}<b>${esc(c.l2)}</b></div>
+        <div class="pt">${esc(f.title)}${orig}</div>
+        <div class="tags">${tagList(s, f)}</div>
+        ${buyBtn(s)}
+      </article>`;
+    }
+    html += "</div></section>";
+  }
+  return html;
+}
+
+function groupBy(list, key) {
+  const m = new Map();
+  for (const s of list) { const k = s[key]; if (!m.has(k)) m.set(k, []); m.get(k).push(s); }
+  return m;
+}
+
+function posterHTML(f, rate = false) {
+  return `<div class="fimg">${f.poster ? `<img src="${esc(f.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+    ${f.poster ? "" : `<div class="fb">${esc(f.title)}</div>`}${rate && f.rating != null ? `<span class="rt">${f.rating} %</span>` : ""}</div>`;
+}
+
+function renderFilms(list) {
+  const day = list.filter(s => s.date === state.day);
+  const items = [...groupBy(day, "film")].map(([id, ss]) => ({ f: film(id), ss }))
+    .sort((a, b) => (b.f.rating ?? -1) - (a.f.rating ?? -1) || a.f.title.localeCompare(b.f.title, "cs"));
+  if (!items.length) return "";
+  return `<div class="fgrid">${items.map(({ f, ss }) => `<article class="fcard" data-film="${esc(f.id)}">
+      ${posterHTML(f, true)}
+      <h3>${esc(f.title)}</h3>
+      <div class="fmeta">${esc([f.directors?.slice(0, 2).join(", "), [(f.countries || []).slice(0, 2).join(" / "), f.year].filter(Boolean).join(" "), f.duration ? f.duration + " min" : ""].filter(Boolean).join(" · "))}</div>
+      <div class="fslots">${[...groupBy(ss, "cinema")].map(([cid, xs]) => `<div style="--c:${P.cinemas[cid].color}"><b>${esc(P.cinemas[cid].short)}</b><span>${xs.map(s => s.time).join("  ")}</span></div>`).join("")}</div>
+    </article>`).join("")}</div>`;
+}
+
+function renderCinemas(list) {
+  const day = list.filter(s => s.date === state.day);
+  const by = groupBy(day, "cinema");
+  const order = cinemas.filter(c => by.has(c.id));
+  if (!order.length) return "";
+  return `<div class="cgrid">${order.map(c => `<section class="cbox" style="--c:${c.color}">
+      <h3>${esc(c.short)}</h3>
+      ${c.address ? `<a class="addr" href="${esc(c.maps)}" target="_blank" rel="noopener">${esc(c.address)}</a>` : ""}
+      ${[...groupBy(by.get(c.id), "film")].sort((a, b) => a[1][0].time.localeCompare(b[1][0].time)).map(([fid, ss]) => {
+        const f = film(fid);
+        return `<div class="cl" data-film="${esc(fid)}"><div><div class="t">${esc(f.title)}</div><div class="m">${esc([f.directors?.[0], f.year, f.duration ? f.duration + " min" : ""].filter(Boolean).join(" · "))}</div></div>
+          <div class="tm">${ss.map(s => `<span class="${isPast(s) ? "past" : ""}">${s.time}</span>`).join(" ")}</div></div>`;
+      }).join("")}
+    </section>`).join("")}</div>`;
+}
+
+/* ---------- modal ---------- */
+function openFilm(id) {
+  const f = film(id);
+  const ss = upcoming.filter(s => s.film === id && !state.off.has(s.cinema));
+  const crew = [];
+  if (f.directors?.length) crew.push(`${f.type === "event" ? "Autoři" : "Režie"} <b>${esc(f.directors.join(", "))}</b>`);
+  if (f.actors?.length) crew.push(`Hrají <b>${esc(f.actors.join(", "))}</b>`);
+  const mt = [...(f.genres || []), ...(f.countries || []), f.year, f.duration ? f.duration + " min" : "", f.langNote].filter(Boolean);
+  $("#modal").innerHTML = `<button class="mclose" type="button" aria-label="Zavřít">×</button>
+    <div class="mbody">
+      <div>${posterHTML(f)}</div>
+      <div>
+        <h2>${esc(f.title)}</h2>
+        ${f.originalTitle && f.originalTitle !== f.title ? `<div class="orig">${esc(f.originalTitle)}</div>` : ""}
+        <div class="mtags">${mt.map(x => `<span class="tag">${esc(x)}</span>`).join("")}${f.rating != null ? `<span class="tag r">ČSFD ${f.rating} %${f.ratingCount ? " · " + f.ratingCount : ""}</span>` : ""}</div>
+        ${f.plot ? `<p class="plot">${esc(f.plot)}</p>` : ""}
+        <div class="crew">${crew.join("<br>")}</div>
+        <div class="mh">Projekce</div>
+        ${ss.length ? ss.map(s => { const c = P.cinemas[s.cinema]; return `<div class="mrow${isPast(s) && !isRunning(s) ? " past" : ""}" style="--c:${c.color}">
+          <span class="d">${dayLabel(s.date)}</span><span class="h">${s.time}</span><span class="c">${esc(c.short)}</span>${buyBtn(s)}</div>`; }).join("")
+          : '<div class="mrow"><span class="d">Ve vybraných kinech se už nehraje.</span></div>'}
+        ${f.url ? `<a class="mlink" href="${esc(f.url)}" target="_blank" rel="noopener">${f.url.includes("csfd.cz") ? "Na ČSFD" : "Na webu"} ↗</a>` : ""}
+      </div>
+    </div>`;
+  $(".mclose").onclick = closeFilm;
+  $("#modal").scrollTop = 0;
+  document.body.classList.add("modal-on");
+}
+const closeFilm = () => document.body.classList.remove("modal-on");
+
+/* ---------- filters ---------- */
+function facet(except, keyFn) {
+  const m = new Map();
+  for (const s of upcoming) {
+    if (!passes(s, except)) continue;
+    for (const k of keyFn(s)) m.set(k, (m.get(k) || new Set()).add(s.film));
+  }
+  return m;
+}
+
+function renderPanels() {
+  const cinCount = new Map();
+  for (const s of upcoming) if (passes(s, "cinemas")) cinCount.set(s.cinema, (cinCount.get(s.cinema) || 0) + 1);
+  $("#pCin").innerHTML = KINDS.map(([k, label]) => {
+    const list = cinemas.filter(c => c.kind === k);
+    if (!list.length) return "";
+    return `<h5>${label}<button type="button" data-kind="${k}">vše / nic</button></h5>` + list.map(c => `<label class="opt" style="--c:${c.color}">
+      <input type="checkbox" data-cin="${c.id}"${state.off.has(c.id) ? "" : " checked"}> ${esc(c.short)}<span class="cnt">${cinCount.get(c.id) || 0}</span></label>`).join("");
+  }).join("");
+  const onCin = cinemas.filter(c => !state.off.has(c.id)).length;
+  $("#nCin").textContent = onCin + "/" + cinemas.length;
+
+  const facetHTML = (m, sel, attr) => {
+    const all = new Set([...m.keys(), ...sel]);
+    return [...all].sort((a, b) => (m.get(b)?.size || 0) - (m.get(a)?.size || 0) || a.localeCompare(b, "cs"))
+      .map(k => `<label class="opt"><input type="checkbox" data-${attr}="${esc(k)}"${sel.has(k) ? " checked" : ""}> ${esc(k)}<span class="cnt">${m.get(k)?.size || 0}</span></label>`).join("");
+  };
+  const gen = facet("genres", s => film(s.film).genres || []);
+  const cou = facet("countries", s => film(s.film).countries || []);
+  $("#pGen").innerHTML = (state.genres.size ? `<h5>Žánry<button type="button" data-clear="genres">zrušit</button></h5>` : "<h5>Žánry</h5>") + facetHTML(gen, state.genres, "gen");
+  $("#pCou").innerHTML = (state.countries.size ? `<h5>Země<button type="button" data-clear="countries">zrušit</button></h5>` : "<h5>Země</h5>") + facetHTML(cou, state.countries, "cou");
+  $("#nGen").textContent = state.genres.size || "";
+  $("#nCou").textContent = state.countries.size || "";
+  $("#fRate").classList.toggle("on", state.minRate);
+  $("#fSubs").classList.toggle("on", state.subs);
+  $("#fPast").classList.toggle("on", state.hidePast);
+
+  $("#active").innerHTML = [...[...state.genres].map(g => ["genres", g]), ...[...state.countries].map(c => ["countries", c])]
+    .map(([k, v]) => `<button class="chip-x" type="button" data-rm="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join("");
+}
+
+function render() {
+  const list = upcoming.filter(s => passes(s));
+  document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.view));
+  const scope = state.view === "program" ? list : list.filter(s => s.date === state.day);
+  $("#summary").textContent = `${new Set(scope.map(s => s.film)).size} filmů · ${scope.length} projekcí${state.view === "program" ? " tento týden" : ""}`;
+  const byDay = groupBy(list, "date");
+  $("#days").innerHTML = days.map(d => {
+    const active = state.view !== "program" && d === state.day;
+    return `<button class="pill${active ? " on" : ""}" type="button" data-day="${d}"${!byDay.has(d) ? ' disabled style="opacity:.35"' : ""}>${dayLabel(d)}</button>`;
+  }).join("");
+  renderPanels();
+  const html = state.view === "program" ? renderProgram(list) : state.view === "films" ? renderFilms(list) : renderCinemas(list);
+  main.innerHTML = html || `<div class="empty">${state.q ? "Nic takového se nehraje." : "Pro tenhle výběr nic."}</div>`;
+}
+
+/* ---------- events ---------- */
+$("#views").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.view = b.dataset.v; persist(); render(); scrollTo(0, 0); });
+$("#days").addEventListener("click", e => {
+  const b = e.target.closest("[data-day]"); if (!b) return;
+  if (state.view === "program") { document.getElementById("d-" + b.dataset.day)?.scrollIntoView({ behavior: "smooth" }); }
+  else { state.day = b.dataset.day; render(); }
+});
+$("#filters").addEventListener("click", e => {
+  const selBtn = e.target.closest(".sel > .pill");
+  if (selBtn) { const sel = selBtn.parentElement; const open = !sel.classList.contains("open"); document.querySelectorAll(".sel").forEach(s => s.classList.remove("open")); sel.classList.toggle("open", open); return; }
+  const kind = e.target.closest("[data-kind]");
+  if (kind) {
+    const ids = cinemas.filter(c => c.kind === kind.dataset.kind).map(c => c.id);
+    const anyOff = ids.some(id => state.off.has(id));
+    ids.forEach(id => anyOff ? state.off.delete(id) : state.off.add(id));
+    persist(); render(); return;
+  }
+  const clr = e.target.closest("[data-clear]"); if (clr) { state[clr.dataset.clear].clear(); persist(); render(); return; }
+  const rm = e.target.closest("[data-rm]"); if (rm) { state[rm.dataset.rm].delete(rm.dataset.v); persist(); render(); return; }
+  if (e.target.closest("#fRate")) { state.minRate = !state.minRate; persist(); render(); }
+  if (e.target.closest("#fSubs")) { state.subs = !state.subs; persist(); render(); }
+  if (e.target.closest("#fPast")) { state.hidePast = !state.hidePast; persist(); render(); }
+});
+$("#filters").addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.cin) t.checked ? state.off.delete(t.dataset.cin) : state.off.add(t.dataset.cin);
+  else if (t.dataset.gen) t.checked ? state.genres.add(t.dataset.gen) : state.genres.delete(t.dataset.gen);
+  else if (t.dataset.cou) t.checked ? state.countries.add(t.dataset.cou) : state.countries.delete(t.dataset.cou);
+  else return;
+  const open = t.closest(".sel")?.dataset.sel;
+  const scroll = t.closest(".panel")?.scrollTop;
+  persist(); render();
+  if (open) { const sel = document.querySelector(`.sel[data-sel="${open}"]`); sel.classList.add("open"); sel.querySelector(".panel").scrollTop = scroll; }
+});
+document.addEventListener("click", e => { if (!e.target.closest(".sel")) document.querySelectorAll(".sel").forEach(s => s.classList.remove("open")); });
+$("#q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); render(); });
+main.addEventListener("click", e => {
+  if (e.target.closest("a")) return;
+  const el = e.target.closest("[data-film]");
+  if (el) openFilm(el.dataset.film);
+});
+$("#scrim").addEventListener("click", closeFilm);
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeFilm(); document.querySelectorAll(".sel").forEach(s => s.classList.remove("open")); } });
+
+const root = document.documentElement;
+const savedTheme = store.get("theme", null);
+if (savedTheme) root.dataset.theme = savedTheme;
+$("#theme").addEventListener("click", () => {
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  store.set("theme", root.dataset.theme);
+});
+
+const gen = new Date(P.generated);
+$("#gen").textContent = `Aktualizováno ${DOW_L[gen.getDay()]} ${gen.getDate()}. ${gen.getMonth() + 1}. v ${pad(gen.getHours())}:${pad(gen.getMinutes())}`;
+
+render();
+setInterval(() => { if (!document.body.classList.contains("modal-on") && !document.querySelector(".sel.open")) render(); }, 60_000);
+})();
+</script>
+</body>
+</html>

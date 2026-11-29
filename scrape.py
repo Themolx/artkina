@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Program pražských kin z ČSFD (přes Anubis) -> data/program.js + data/program.json."""
+
+import argparse
+import asyncio
+import json
+import re
+import sys
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from bs4 import BeautifulSoup
+from playwright.async_api import async_playwright
+
+BASE = "https://www.csfd.cz"
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from sources import alfred  # noqa: E402
+
+EXTRA_SOURCES = [alfred]
+DATA = ROOT / "data"
+CACHE = ROOT / "cache" / "films.json"
+UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+
+MULTIPLEX = re.compile(r"cinestar|cinema-city|premiere-cinemas", re.I)
+ART = {
+    "bio-oko", "kino-aero", "kino-svetozor", "kino-ponrepo", "komorni-kino-evald",
+    "kino-mat", "edison-filmhub", "kino-atlas", "kino-lucerna", "kino-pilotu",
+    "pritomnost-boutique-cinema", "kino-kavalirka", "dlabacov", "kino-35",
+    "bio-central",
+}
+FILM_V = 2
+
+
+def classify(slug: str) -> str:
+    if MULTIPLEX.search(slug):
+        return "multiplex"
+    return "art" if slug in ART else "local"
+
+
+def parse_date(text: str) -> str:
+    d, m, y = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", text).groups()
+    return f"{y}-{int(m):02d}-{int(d):02d}"
+
+
+def film_id(href: str) -> str:
+    return re.search(r"/film/(\d+)", href).group(1)
+
+
+def parse_program(html: str):
+    soup = BeautifulSoup(html, "html.parser")
+    cinemas, screenings, titles = {}, [], {}
+
+    for sec in soup.select("section.updated-box-cinema"):
+        a = sec.select_one("header h2 a")
+        if not a:
+            continue
+        m = re.search(r"/kino/\d+-[^/]+/(\d+)-([^/]+)/", a["href"])
+        cid, slug = m.group(1), m.group(2)
+        addr = sec.select_one("a.btn-web")
+        logo = sec.select_one(".cinema-logo a")
+        cinemas[cid] = {
+            "id": cid,
+            "slug": slug,
+            "name": re.sub(r"^Praha\s*-\s*", "", a.get_text(strip=True)),
+            "kind": classify(slug),
+            "address": addr.get_text(" ", strip=True) if addr else "",
+            "maps": addr["href"] if addr else "",
+            "web": logo["href"] if logo else "",
+            "csfd": BASE + a["href"],
+        }
+
+        date = None
+        for el in sec.find_all(["div", "table"], recursive=True):
+            classes = el.get("class") or []
+            if "update-box-sub-header" in classes:
+                date = parse_date(el.get_text(" ", strip=True))
+            elif "cinema-table" in classes and date:
+                for tr in el.select("tbody > tr"):
+                    link = tr.select_one("a.film-title-name")
+                    if not link:
+                        continue
+                    fid = film_id(link["href"])
+                    titles[fid] = (link.get_text(strip=True), BASE + link["href"])
+                    icon = tr.select_one("h3 i.icon")
+                    color = next((c for c in (icon.get("class") or []) if c not in ("icon", "icon-rounded-square")), "") if icon else ""
+                    halls = [s.get_text(strip=True) for s in tr.select("span.cinema-icon")]
+                    lang = tr.select_one("td.td-title")
+                    flags = [s.get("title", "") for s in lang.select("span")] if lang else []
+                    fmt = "T" if "Titulky" in flags else "D" if "Dabing" in flags else ""
+                    for td in tr.select("td.td-time"):
+                        ticket = td.select_one("a")
+                        for t in re.findall(r"\d{1,2}:\d{2}", td.get_text(" ")):
+                            screenings.append({
+                                "cinema": cid,
+                                "film": fid,
+                                "date": date,
+                                "time": t.zfill(5),
+                                "lang": fmt,
+                                "is3d": "3D projekce" in flags,
+                                "hall": halls[0] if halls else "",
+                                "ticket": ticket["href"] if ticket else "",
+                                "color": color,
+                            })
+
+    screenings.sort(key=lambda s: (s["date"], s["time"]))
+    return cinemas, screenings, titles
+
+
+def parse_film(html: str, fid: str, title: str, url: str) -> dict:
+    soup = BeautifulSoup(html, "html.parser")
+    ld = {}
+    tag = soup.find("script", type="application/ld+json")
+    if tag:
+        try:
+            ld = json.loads(tag.string)
+        except (TypeError, json.JSONDecodeError):
+            pass
+    origin = soup.select_one(".film-info-content .origin")
+    origin_parts = [p.strip() for p in origin.get_text("|", strip=True).split("|") if p.strip()] if origin else []
+    countries = origin_parts[0].split(" / ") if origin_parts else []
+    plot = soup.select_one(".plot-full p") or soup.select_one(".plot-preview p")
+    plot_text = ""
+    if plot:
+        for em in plot.select("em"):
+            em.decompose()
+        plot_text = re.sub(r"\s+", " ", plot.get_text(" ", strip=True)).strip()
+    dur = re.search(r"PT(\d+)M", ld.get("duration", "") or "")
+    rating = (ld.get("aggregateRating") or {})
+    names = {}
+    for li in soup.select(".film-names li"):
+        flag = li.select_one("img.flag")
+        for extra in li.select("span, a"):
+            extra.decompose()
+        if flag:
+            name = re.sub(r"\s+(více|méně)$", "", li.get_text(" ", strip=True))
+            names.setdefault(flag.get("title", ""), name)
+    orig = names.get(countries[0], "") if countries else ""
+    if not orig:
+        orig = next((n for c, n in names.items() if c not in ("Česko", "Slovensko")), "")
+    return {
+        "v": FILM_V,
+        "id": fid,
+        "title": title,
+        "url": url,
+        "originalTitle": orig,
+        "year": str(ld.get("dateCreated", "") or ""),
+        "duration": int(dur.group(1)) if dur else None,
+        "genres": [g.get_text(strip=True) for g in soup.select(".film-info-content .genres a")],
+        "countries": countries,
+        "directors": [p["name"] for p in ld.get("director", []) if isinstance(p, dict)],
+        "actors": [p["name"] for p in ld.get("actor", [])[:5] if isinstance(p, dict)],
+        "rating": round(rating["ratingValue"]) if rating.get("ratingValue") is not None else None,
+        "ratingCount": rating.get("ratingCount"),
+        "poster": ld.get("image", ""),
+        "plot": plot_text,
+    }
+
+
+async def open_page(ctx):
+    page = await ctx.new_page()
+    await page.route(re.compile(r".*\.(png|jpe?g|webp|gif|svg|woff2?|ttf|mp4)(\?.*)?$"), lambda r: r.abort())
+    return page
+
+
+async def fetch(page, url: str) -> str:
+    for attempt in range(3):
+        try:
+            await page.goto(url, wait_until="domcontentloaded", timeout=40000)
+            await page.wait_for_selector("h1", timeout=25000)
+            html = await page.content()
+            if "Anubis" in html[:5000] and "Oh noes" in html:
+                raise RuntimeError("Anubis reject")
+            return html
+        except Exception as e:  # noqa: BLE001
+            if attempt == 2:
+                raise
+            print(f"  retry {url}: {e}")
+            await asyncio.sleep(2 + attempt * 3)
+
+
+async def main(period: str, everything: bool, concurrency: int):
+    cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
+
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
+        ctx = await browser.new_context(user_agent=UA, locale="cs-CZ", viewport={"width": 1280, "height": 900})
+        await ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>false})")
+
+        page = await open_page(ctx)
+        url = f"{BASE}/kino/1-praha/?period={period}"
+        print(f"program: {url}")
+        cinemas, screenings, titles = parse_program(await fetch(page, url))
+        print(f"  {len(cinemas)} kin, {len(screenings)} projekcí, {len(titles)} filmů")
+        if not screenings:
+            raise SystemExit("ČSFD nevrátilo žádné projekce (Anubis nebo změna HTML), data nepřepisuju")
+
+        wanted = {s["film"] for s in screenings
+                  if everything or cinemas[s["cinema"]]["kind"] != "multiplex"}
+        todo = [fid for fid in wanted if cache.get(fid, {}).get("v") != FILM_V]
+        print(f"  detaily filmů: {len(wanted)} potřeba, {len(todo)} nových")
+
+        queue = asyncio.Queue()
+        for fid in todo:
+            queue.put_nowait(fid)
+        done = 0
+
+        async def worker(pg):
+            nonlocal done
+            while not queue.empty():
+                fid = queue.get_nowait()
+                title, furl = titles[fid]
+                try:
+                    cache[fid] = parse_film(await fetch(pg, furl), fid, title, furl)
+                except Exception as e:  # noqa: BLE001
+                    print(f"  ! {title}: {e}")
+                done += 1
+                if done % 10 == 0:
+                    print(f"  {done}/{len(todo)}")
+                    CACHE.parent.mkdir(exist_ok=True)
+                    CACHE.write_text(json.dumps(cache, ensure_ascii=False))
+
+        pages = [page] + [await open_page(ctx) for _ in range(max(0, concurrency - 1))]
+        await asyncio.gather(*(worker(pg) for pg in pages))
+        await browser.close()
+
+    CACHE.parent.mkdir(exist_ok=True)
+    CACHE.write_text(json.dumps(cache, ensure_ascii=False))
+
+    films = {}
+    for fid, (title, furl) in titles.items():
+        films[fid] = cache.get(fid) or {"id": fid, "title": title, "url": furl}
+
+    start = date.today().isoformat()
+    end = max([s["date"] for s in screenings] + [(date.today() + timedelta(days=6)).isoformat()])
+    for src in EXTRA_SOURCES:
+        try:
+            res = src.scrape(start, end)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! {src.__name__}: {e}")
+            continue
+        cinemas[res["cinema"]["id"]] = res["cinema"]
+        films.update(res["films"])
+        screenings.extend(res["screenings"])
+        print(f"  {res['cinema']['name']}: {len(res['screenings'])} termínů")
+    screenings.sort(key=lambda s: (s["date"], s["time"]))
+
+    out = {
+        "generated": datetime.now().isoformat(timespec="minutes"),
+        "period": period,
+        "source": url,
+        "cinemas": cinemas,
+        "films": films,
+        "screenings": screenings,
+    }
+    DATA.mkdir(exist_ok=True)
+    payload = json.dumps(out, ensure_ascii=False)
+    (DATA / "program.json").write_text(payload)
+    (DATA / "program.js").write_text(f"window.PROGRAM = {payload};\n")
+    print(f"hotovo -> {DATA / 'program.js'}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--period", default="week", choices=["today", "tomorrow", "weekend", "week", "month", "all"])
+    ap.add_argument("--all-films", action="store_true", help="stáhnout detaily i pro filmy jen v multiplexech")
+    ap.add_argument("-j", "--concurrency", type=int, default=4)
+    a = ap.parse_args()
+    asyncio.run(main(a.period, a.all_films, a.concurrency))
