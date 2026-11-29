@@ -87,8 +87,8 @@ nav.top .wrap { height: 64px; display: flex; align-items: center; gap: 22px; }
 @media (hover: none) { .opt .only { opacity: 1; } }
 .prow .pc[data-only] { cursor: pointer; }
 .prow .pc[data-only]:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.cbox h3[data-only] { cursor: pointer; }
-.cbox h3[data-only]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.cbox h3[data-only], .cbox h3[data-gal-only] { cursor: pointer; }
+.cbox h3[data-only]:hover, .cbox h3[data-gal-only]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .tag.eng { color: var(--ink-2); border-color: var(--ink-2); }
 .days { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 0 18px; border-bottom: 1px solid var(--rule); }
 .days .pill { height: 28px; padding: 0 12px; font-size: 12px; border-color: var(--rule); }
@@ -296,7 +296,7 @@ footer a { text-decoration: underline; }
 </nav>
 
 <div class="wrap">
-  <div class="subviews" id="views" data-sec="kino divadlo">
+  <div class="subviews" id="views" data-sec="kino divadlo vystavy">
     <button type="button" data-v="program">Program</button>
     <button type="button" data-v="films">Filmy</button>
     <button type="button" data-v="cinemas">Kina</button>
@@ -747,6 +747,7 @@ function solo(id, goto) {
 const VIEW_LABELS = {
   kino: { program: "Program", films: "Filmy", cinemas: "Kina" },
   divadlo: { program: "Program", films: "Představení", cinemas: "Místa" },
+  vystavy: { program: "Přehled", cinemas: "Místa" },
 };
 const PLACEHOLDER = { kino: "Hledat film, režiséra, herce…", divadlo: "Hledat představení, soubor…", vystavy: "Hledat výstavu, umělce, galerii…" };
 
@@ -754,9 +755,16 @@ function render() {
   document.body.dataset.section = state.section;
   document.querySelectorAll("#sections button").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === state.section));
   $("#q").placeholder = PLACEHOLDER[state.section];
-  if (state.section === "vystavy") return renderExhibitions();
+  const labels = VIEW_LABELS[state.section];
+  const view = labels[state.view] ? state.view : "program";
+  document.querySelectorAll("#views button").forEach(b => {
+    const label = labels[b.dataset.v];
+    b.hidden = !label;
+    if (label) b.textContent = label;
+    b.setAttribute("aria-pressed", b.dataset.v === view);
+  });
+  if (state.section === "vystavy") return renderExhibitions(view);
   const list = upcoming.filter(s => passes(s));
-  document.querySelectorAll("#views button").forEach(b => { b.setAttribute("aria-pressed", b.dataset.v === state.view); b.textContent = VIEW_LABELS[state.section][b.dataset.v]; });
   const scope = state.view === "program" ? list : list.filter(s => s.date === state.day);
   const unit = state.section === "kino" ? ["filmů", "projekcí"] : ["představení", "termínů"];
   $("#summary").textContent = `${new Set(scope.map(s => s.film)).size} ${unit[0]} · ${scope.length} ${unit[1]}${state.view === "program" ? " tento týden" : ""}`;
@@ -813,12 +821,34 @@ function exRow(e, dateHTML) {
   </article>`;
 }
 
-function renderExhibitions() {
+function renderGalleries(list) {
+  const by = groupBy(list, "gallery");
+  const dnum = d => +((d || "").match(/\d+/) || [99])[0];
+  const order = [...by.keys()].map(id => GAL[id]).filter(Boolean)
+    .sort((a, b) => dnum(a.district) - dnum(b.district) || a.name.localeCompare(b.name, "cs"));
+  return `<div class="cgrid">${order.map(g => {
+    const xs = by.get(g.id).sort((a, b) => (a.end || "9999").localeCompare(b.end || "9999"));
+    return `<section class="cbox" style="--c:${g.color}">
+      <h3 data-gal-only="${esc(g.id)}" title="Jen výstavy v ${esc(g.name)}">${esc(g.name)}</h3>
+      ${g.address ? `<a class="addr" href="${esc(g.maps || "#")}" target="_blank" rel="noopener">${esc(g.address)}</a>` : `<span class="addr">${esc(g.district || "")}</span>`}
+      ${xs.map(e => {
+        const when = hasOpening(e) ? `vernisáž ${dayLabel(e.opening.date)}${e.opening.time ? " " + e.opening.time : ""}`
+          : e.start > today ? `od ${shortDate(e.start)}` : e.end ? `do ${shortDate(e.end)}` : "dlouhodobě";
+        return `<div class="cl" data-ex="${esc(e.id)}"><div><div class="t">${esc(e.title)}</div>
+          <div class="m">${esc([(e.artists || []).slice(0, 3).join(", "), e.free ? "zdarma" : ""].filter(Boolean).join(" · "))}</div></div>
+          <div class="tm" style="font-size:13px;font-weight:600${endsSoon(e) || hasOpening(e) ? ";color:var(--c)" : ""}">${esc(when)}</div></div>`;
+      }).join("")}
+    </section>`;
+  }).join("")}</div>`;
+}
+
+function renderExhibitions(view = "program") {
   const list = EX.filter(e => passesEx(e));
   renderGalleryPanel();
-  $("#summary").textContent = `${list.length} výstav`;
+  $("#summary").textContent = `${list.length} výstav${view === "cinemas" ? ` v ${new Set(list.map(e => e.gallery)).size} galeriích` : ""}`;
   if (!EX.length) { main.innerHTML = '<div class="empty">Výstavy se teprve načítají</div>'; return; }
   if (!list.length) { main.innerHTML = `<div class="empty">${state.q ? "Nic takového se nevystavuje." : "Pro tenhle výběr nic."}</div>`; return; }
+  if (view === "cinemas") { main.innerHTML = renderGalleries(list); return; }
   const openings = list.filter(hasOpening)
     .sort((a, b) => (a.opening.date + a.opening.time).localeCompare(b.opening.date + b.opening.time));
   const shown = new Set(openings.map(e => e.id));
@@ -964,6 +994,8 @@ main.addEventListener("click", e => {
   if (e.target.closest("a")) return;
   const only = e.target.closest("[data-only]");
   if (only) return solo(only.dataset.only, only.dataset.goto);
+  const gOnly = e.target.closest("[data-gal-only]");
+  if (gOnly) { state.galleries = new Set([gOnly.dataset.galOnly]); state.view = "program"; persist(); render(); scrollTo({ top: 0 }); return; }
   const ex = e.target.closest("[data-ex]");
   if (ex) return openEx(ex.dataset.ex);
   const bl = e.target.closest("[data-block]");
