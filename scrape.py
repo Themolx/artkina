@@ -15,7 +15,8 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred, kinokinokino, letka, mlp, svepomoc  # noqa: E402
+from sources import alfred, artmap, kinokinokino, letka, mlp, svepomoc  # noqa: E402
+EXHIBITION_DAYS = 30
 
 EXTRA_SOURCES = [alfred, letka, mlp, svepomoc]
 FILL_FROM_CSFD = ("rating", "ratingCount", "genres", "countries", "year", "directors", "actors", "poster", "plot", "originalTitle", "duration")
@@ -293,6 +294,18 @@ async def main(period: str, everything: bool, concurrency: int):
     films.update(extra_films)
     screenings.sort(key=lambda s: (s["date"], s["time"]))
 
+    galleries, exhibitions = {}, []
+    try:
+        ex = artmap.scrape(date.today().isoformat(), (date.today() + timedelta(days=EXHIBITION_DAYS)).isoformat())
+        galleries, exhibitions = ex["galleries"], ex["exhibitions"]
+        print(f"  artmap: {len(exhibitions)} výstav v {len(galleries)} galeriích")
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! artmap: {e}")
+    if not exhibitions and (DATA / "program.json").exists():
+        # keep the last known exhibitions rather than blanking the section on a transient failure
+        prev = json.loads((DATA / "program.json").read_text())
+        galleries, exhibitions = prev.get("galleries", {}), prev.get("exhibitions", [])
+
     out = {
         "generated": datetime.now().isoformat(timespec="minutes"),
         "period": period,
@@ -300,6 +313,8 @@ async def main(period: str, everything: bool, concurrency: int):
         "cinemas": cinemas,
         "films": films,
         "screenings": screenings,
+        "galleries": galleries,
+        "exhibitions": exhibitions,
     }
     DATA.mkdir(exist_ok=True)
     payload = json.dumps(out, ensure_ascii=False)

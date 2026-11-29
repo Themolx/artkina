@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Artová kina Praha</title>
-<meta name="description" content="Program pražských artových kin na celý týden v jednom seznamu.">
+<title>Artová Praha</title>
+<meta name="description" content="Program pražských artových kin, divadel a výstav na jednom místě.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -97,6 +97,36 @@ nav.top .wrap { height: 64px; display: flex; align-items: center; gap: 22px; }
 .chip-x { display: inline-flex; gap: 6px; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: var(--bg-2); border: 0; font: 500 12px Inter; color: var(--ink); cursor: pointer; }
 .chip-x::after { content: "×"; color: var(--ink-3); font-size: 14px; }
 .summary { margin-left: auto; font: 500 13px Inter; color: var(--ink-3); }
+body[data-section="kino"] [data-sec]:not([data-sec~="kino"]),
+body[data-section="divadlo"] [data-sec]:not([data-sec~="divadlo"]),
+body[data-section="vystavy"] [data-sec]:not([data-sec~="vystavy"]) { display: none !important; }
+.subviews { display: flex; gap: 26px; padding: 26px 0 0; }
+.subviews button { background: none; border: 0; padding: 0; cursor: pointer; font: 700 30px/34px Inter; letter-spacing: -.8px; color: var(--ink-3); transition: color .3s; }
+.subviews button:hover { color: var(--accent); }
+.subviews button[aria-pressed="true"] { color: var(--ink); }
+
+/* exhibitions */
+.xsec { padding-top: 10px; }
+.xh { margin: 0; padding: 26px 0 6px; font: 700 30px/34px Inter; letter-spacing: -.8px; color: var(--ink); border-bottom: 1px solid var(--rule); display: flex; align-items: baseline; gap: 12px; }
+.xh small { font: 500 14px Inter; color: var(--ink-3); letter-spacing: -.2px; }
+.xrow { --c: var(--accent); display: grid; grid-template-columns: 150px minmax(0, 1fr) 220px auto; gap: 0 18px; align-items: center; padding: 16px 0;
+  border-bottom: 1px solid var(--rule); cursor: pointer; color: var(--ink); transition: color .3s; }
+.xrow:hover { color: var(--c); }
+.xrow .xd { font: 700 20px/24px Inter; letter-spacing: -.6px; }
+.xrow .xd small { display: block; font: 500 13px Inter; color: var(--ink-3); letter-spacing: -.2px; margin-top: 2px; }
+.xrow .xt { font: 700 26px/30px Inter; letter-spacing: -.6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xrow .xa { font: 500 14px/1.35 Inter; color: var(--ink-3); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xrow .xg { font: 700 14px/1.3 Inter; color: var(--c); }
+.xrow .xg small { display: block; font: 500 12px Inter; color: var(--ink-3); }
+.xrow:hover .tag { border-color: var(--c); color: var(--c); }
+.xgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 36px 24px; padding-top: 22px; }
+.xcard { --c: var(--accent); cursor: pointer; color: var(--ink); }
+.xcard .fimg { aspect-ratio: 4/3; }
+.xcard h3 { margin: 0; font: 700 20px/24px Inter; letter-spacing: -.5px; transition: color .3s; }
+.xcard:hover h3 { color: var(--c); }
+.xcard .xg { font: 700 13px Inter; color: var(--c); margin-top: 4px; }
+.xcard .xa { font: 500 13px/1.35 Inter; color: var(--ink-3); margin-top: 2px; }
+.xcard .xe { font: 600 12px Inter; color: var(--ink-2); margin-top: 6px; }
 
 /* program list */
 main { padding-bottom: 100px; min-height: 60vh; }
@@ -225,6 +255,15 @@ footer a { text-decoration: underline; }
   .prow .tags { grid-area: tags; justify-content: flex-start; max-width: none; margin-top: 4px; }
   .prow .buy { grid-area: buy; min-width: 0; padding: 0 12px; font-size: 12px; }
   .search { width: 100%; order: 10; }
+  .subviews { gap: 18px; padding-top: 18px; }
+  .subviews button { font-size: 22px; line-height: 26px; }
+  .xrow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .xrow .xd { font-size: 14px; line-height: 18px; display: flex; gap: 8px; }
+  .xrow .xd small { margin: 0; }
+  .xrow .xt { font-size: 18px; line-height: 22px; white-space: normal; }
+  .xrow .tags { justify-content: flex-start; }
+  .xgrid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 26px 14px; }
+  .xcard h3 { font-size: 16px; line-height: 20px; }
   .summary { width: 100%; margin: 0; }
   .fgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 14px; }
   .fcard h3 { font-size: 16px; line-height: 20px; }
@@ -241,14 +280,14 @@ footer a { text-decoration: underline; }
 <body>
 <nav class="top">
   <div class="wrap">
-    <a class="logo" href="./" aria-label="Artová kina Praha">
+    <a class="logo" href="./" aria-label="Artová Praha">
       <svg viewBox="0 0 38 20" fill="none" aria-hidden="true"><path d="M1 10C6 3.5 12 1 19 1s13 2.5 18 9c-5 6.5-11 9-18 9S6 16.5 1 10Z" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="10" r="5" fill="currentColor"/></svg>
-      Artová kina <small>Praha</small>
+      Artová Praha
     </a>
-    <div class="views" id="views">
-      <button type="button" data-v="program">Program</button>
-      <button type="button" data-v="films">Filmy</button>
-      <button type="button" data-v="cinemas">Kina</button>
+    <div class="views" id="sections">
+      <button type="button" data-s="kino">Kino</button>
+      <button type="button" data-s="divadlo">Divadlo</button>
+      <button type="button" data-s="vystavy">Výstavy</button>
     </div>
     <button class="icon-btn" id="theme" type="button" aria-label="Přepnout světlý a tmavý režim">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor"/></svg>
@@ -257,20 +296,26 @@ footer a { text-decoration: underline; }
 </nav>
 
 <div class="wrap">
+  <div class="subviews" id="views" data-sec="kino divadlo">
+    <button type="button" data-v="program">Program</button>
+    <button type="button" data-v="films">Filmy</button>
+    <button type="button" data-v="cinemas">Kina</button>
+  </div>
   <div class="filters" id="filters">
-    <div class="sel" data-sel="cinemas"><button class="pill" type="button">Kina <span class="n" id="nCin"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCin"></div></div>
-    <div class="sel" data-sel="genres"><button class="pill" type="button">Žánr <span class="n" id="nGen"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGen"></div></div>
-    <div class="sel" data-sel="countries"><button class="pill" type="button">Země <span class="n" id="nCou"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCou"></div></div>
-    <div class="sel" data-sel="cats"><button class="pill" type="button">Program <span class="n" id="nCat"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCat"></div></div>
-    <button class="pill" type="button" id="fRate">Hodnocení 70 %+</button>
-    <button class="pill" type="button" id="fEng">English friendly</button>
-    <button class="pill" type="button" id="fSubs">Jen titulky</button>
-    <button class="pill" type="button" id="fPast">Skrýt proběhlé</button>
+    <div class="sel" data-sel="cinemas" data-sec="kino divadlo"><button class="pill" type="button"><span id="lCin">Kina</span> <span class="n" id="nCin"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCin"></div></div>
+    <div class="sel" data-sel="galleries" data-sec="vystavy"><button class="pill" type="button">Galerie <span class="n" id="nGal"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGal"></div></div>
+    <div class="sel" data-sel="genres" data-sec="kino divadlo"><button class="pill" type="button">Žánr <span class="n" id="nGen"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pGen"></div></div>
+    <div class="sel" data-sel="countries" data-sec="kino"><button class="pill" type="button">Země <span class="n" id="nCou"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCou"></div></div>
+    <div class="sel" data-sel="cats" data-sec="kino"><button class="pill" type="button">Program <span class="n" id="nCat"></span><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div class="panel" id="pCat"></div></div>
+    <button class="pill" type="button" id="fRate" data-sec="kino">Hodnocení 70 %+</button>
+    <button class="pill" type="button" id="fEng" data-sec="kino">English friendly</button>
+    <button class="pill" type="button" id="fSubs" data-sec="kino">Jen titulky</button>
+    <button class="pill" type="button" id="fPast" data-sec="kino divadlo">Skrýt proběhlé</button>
     <input class="search" id="q" type="search" placeholder="Hledat film, režiséra, herce…" autocomplete="off">
     <div class="active-filters" id="active"></div>
     <span class="summary" id="summary"></span>
   </div>
-  <div class="days" id="days"></div>
+  <div class="days" id="days" data-sec="kino divadlo"></div>
 </div>
 
 <main class="wrap" id="main"></main>
@@ -357,16 +402,29 @@ const state = {
   cats: new Set(store.get("cats", [])),
   hidePast: store.get("hidePast", true),
   solo: null,
+  section: store.get("section", "kino"),
+  galleries: new Set(),
 };
+const SECTIONS = ["kino", "divadlo", "vystavy"];
+const sectionOf = c => c.kind === "stage" ? "divadlo" : "kino";
+const inSection = s => sectionOf(P.cinemas[s.cinema]) === state.section;
 const bySlug = Object.fromEntries(cinemas.map(c => [c.slug, c]));
-const readHash = () => { const slug = decodeURIComponent((location.hash.match(/kino=([^&]+)/) || [])[1] || ""); state.solo = bySlug[slug]?.id || null; };
+function readHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const sec = SECTIONS.find(x => h === x || h.startsWith(x + "&"));
+  const slug = (h.match(/(?:^|&)(?:kino|misto)=([^&]+)/) || [])[1] || "";
+  state.solo = bySlug[slug]?.id || null;
+  if (state.solo) state.section = sectionOf(bySlug[slug]);
+  else if (sec) state.section = sec;
+}
 readHash();
 addEventListener("hashchange", () => { readHash(); render(); });
-function setSolo(id) {
-  state.solo = id;
-  const url = id ? `#kino=${P.cinemas[id].slug}` : location.pathname + location.search;
-  history.replaceState(null, "", url);
+function writeHash() {
+  const parts = [state.section];
+  if (state.solo) parts.push(`misto=${P.cinemas[state.solo].slug}`);
+  history.replaceState(null, "", "#" + parts.join("&"));
 }
+function setSolo(id) { state.solo = id; writeHash(); }
 const CATS = { "legendy": "legendy", "seniori": "senioři", "deti-rodina": "děti a rodina", "divadlo-v-kine": "divadlo v kině",
   "premiery": "premiéry", "kino-gastro": "kino + gastro", "festivaly": "festivaly", "cestovatele": "cestovatelé" };
 const catLabel = c => CATS[c] || c.replace(/-/g, " ");
@@ -376,11 +434,12 @@ store.set("seen", cinemas.map(c => c.id));
 const persist = () => {
   store.set("view", state.view); store.set("off", [...state.off]); store.set("genres", [...state.genres]);
   store.set("countries", [...state.countries]); store.set("minRate", state.minRate); store.set("subs", state.subs); store.set("hidePast", state.hidePast);
-  store.set("eng", state.eng); store.set("cats", [...state.cats]);
+  store.set("eng", state.eng); store.set("cats", [...state.cats]); store.set("section", state.section);
 };
 
 /* filter predicates: `except` lets a facet count ignore its own filter */
 function passes(s, except) {
+  if (!inSection(s)) return false;
   if (except !== "cinemas" && (state.solo ? s.cinema !== state.solo : state.off.has(s.cinema))) return false;
   const f = film(s.film);
   if (state.subs && s.lang === "D") return false;
@@ -629,14 +688,16 @@ function facet(except, keyFn) {
 function renderPanels() {
   const cinCount = new Map();
   for (const s of upcoming) if (passes(s, "cinemas")) cinCount.set(s.cinema, (cinCount.get(s.cinema) || 0) + 1);
-  $("#pCin").innerHTML = KINDS.map(([k, label]) => {
+  $("#lCin").textContent = state.section === "divadlo" ? "Místa" : "Kina";
+  $("#pCin").innerHTML = KINDS.filter(([k]) => (k === "stage") === (state.section === "divadlo")).map(([k, label]) => {
     const list = cinemas.filter(c => c.kind === k);
     if (!list.length) return "";
     return `<h5>${label}<button type="button" data-kind="${k}">vše / nic</button></h5>` + list.map(c => `<label class="opt" style="--c:${c.color}">
       <input type="checkbox" data-cin="${c.id}"${(state.solo ? state.solo === c.id : !state.off.has(c.id)) ? " checked" : ""}> ${esc(c.short)}<span class="cnt">${cinCount.get(c.id) || 0}</span><button class="only" type="button" data-only="${c.id}">jen</button></label>`).join("");
   }).join("");
-  const onCin = state.solo ? 1 : cinemas.filter(c => !state.off.has(c.id)).length;
-  $("#nCin").textContent = state.solo ? P.cinemas[state.solo].short : onCin + "/" + cinemas.length;
+  const secCinemas = cinemas.filter(c => sectionOf(c) === state.section);
+  const onCin = secCinemas.filter(c => !state.off.has(c.id)).length;
+  $("#nCin").textContent = state.solo ? P.cinemas[state.solo].short : onCin + "/" + secCinemas.length;
 
   const facetHTML = (m, sel, attr) => {
     const all = new Set([...m.keys(), ...sel]);
@@ -672,11 +733,22 @@ function solo(id, goto) {
   persist(); render(); scrollTo({ top: 0 });
 }
 
+const VIEW_LABELS = {
+  kino: { program: "Program", films: "Filmy", cinemas: "Kina" },
+  divadlo: { program: "Program", films: "Představení", cinemas: "Místa" },
+};
+const PLACEHOLDER = { kino: "Hledat film, režiséra, herce…", divadlo: "Hledat představení, soubor…", vystavy: "Hledat výstavu, umělce, galerii…" };
+
 function render() {
+  document.body.dataset.section = state.section;
+  document.querySelectorAll("#sections button").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === state.section));
+  $("#q").placeholder = PLACEHOLDER[state.section];
+  if (state.section === "vystavy") return renderExhibitions();
   const list = upcoming.filter(s => passes(s));
-  document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.view));
+  document.querySelectorAll("#views button").forEach(b => { b.setAttribute("aria-pressed", b.dataset.v === state.view); b.textContent = VIEW_LABELS[state.section][b.dataset.v]; });
   const scope = state.view === "program" ? list : list.filter(s => s.date === state.day);
-  $("#summary").textContent = `${new Set(scope.map(s => s.film)).size} filmů · ${scope.length} projekcí${state.view === "program" ? " tento týden" : ""}`;
+  const unit = state.section === "kino" ? ["filmů", "projekcí"] : ["představení", "termínů"];
+  $("#summary").textContent = `${new Set(scope.map(s => s.film)).size} ${unit[0]} · ${scope.length} ${unit[1]}${state.view === "program" ? " tento týden" : ""}`;
   const byDay = groupBy(list, "date");
   $("#days").innerHTML = days.map(d => {
     const active = state.view !== "program" && d === state.day;
@@ -687,7 +759,111 @@ function render() {
   main.innerHTML = html || `<div class="empty">${state.q ? "Nic takového se nehraje." : "Pro tenhle výběr nic."}</div>`;
 }
 
+/* ---------- exhibitions ---------- */
+const EX = P.exhibitions || [];
+const GAL = P.galleries || {};
+for (const g of Object.values(GAL)) g.color = hashColor(g.slug || g.id);
+const plusDays = n => isoDay(new Date(todayD.getFullYear(), todayD.getMonth(), todayD.getDate() + n));
+const shortDate = d => { const x = parseDay(d); return `${x.getDate()}. ${x.getMonth() + 1}.`; };
+const exIndex = new Map(EX.map(e => [e.id, e]));
+
+function passesEx(e, except) {
+  if (e.end && e.end < today && !(e.opening && e.opening.date >= today)) return false;
+  if (except !== "galleries" && state.galleries.size && !state.galleries.has(e.gallery)) return false;
+  if (state.q) {
+    const g = GAL[e.gallery] || {};
+    const hay = [e.title, ...(e.artists || []), ...(e.curators || []), ...(e.tags || []), g.name, g.district].join(" ").toLowerCase();
+    if (!state.q.split(/\s+/).every(w => hay.includes(w))) return false;
+  }
+  return true;
+}
+
+function exRow(e, dateHTML) {
+  const g = GAL[e.gallery] || { name: "?", color: "var(--accent)" };
+  const who = [...(e.artists || [])].slice(0, 4).join(", ");
+  return `<article class="xrow" style="--c:${g.color}" data-ex="${esc(e.id)}">
+    <div class="xd">${dateHTML}</div>
+    <div style="min-width:0"><div class="xt">${esc(e.title)}</div>${who ? `<div class="xa">${esc(who)}</div>` : ""}</div>
+    <div class="xg">${esc(g.name)}${g.district ? `<small>${esc(g.district)}</small>` : ""}</div>
+    <div class="tags">${(e.tags || []).slice(0, 2).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+  </article>`;
+}
+
+function renderExhibitions() {
+  const list = EX.filter(e => passesEx(e));
+  renderGalleryPanel();
+  $("#summary").textContent = `${list.length} výstav`;
+  if (!EX.length) { main.innerHTML = '<div class="empty">Výstavy se teprve načítají</div>'; return; }
+  if (!list.length) { main.innerHTML = `<div class="empty">${state.q ? "Nic takového se nevystavuje." : "Pro tenhle výběr nic."}</div>`; return; }
+  const soon = plusDays(14), endSoon = plusDays(10);
+  const openings = list.filter(e => e.opening?.date && e.opening.date >= today && e.opening.date <= soon)
+    .sort((a, b) => (a.opening.date + a.opening.time).localeCompare(b.opening.date + b.opening.time));
+  const shown = new Set(openings.map(e => e.id));
+  const running = list.filter(e => (!e.start || e.start <= today) && (!e.end || e.end >= today));
+  const ending = running.filter(e => e.end && e.end <= endSoon && !shown.has(e.id)).sort((a, b) => a.end.localeCompare(b.end));
+  ending.forEach(e => shown.add(e.id));
+  const rest = running.filter(e => !shown.has(e.id)).sort((a, b) => (a.end || "9999").localeCompare(b.end || "9999"));
+  const upcomingEx = list.filter(e => e.start > today && !shown.has(e.id)).sort((a, b) => a.start.localeCompare(b.start));
+
+  let html = "";
+  if (openings.length) html += `<section class="xsec"><h2 class="xh">Vernisáže <small>příštích 14 dní</small></h2>${openings.map(e =>
+    exRow(e, `${dayLabel(e.opening.date)}<small>${e.opening.time || "vernisáž"}</small>`)).join("")}</section>`;
+  if (ending.length) html += `<section class="xsec"><h2 class="xh">Končí brzy <small>poslední šance</small></h2>${ending.map(e =>
+    exRow(e, `do ${dayLabel(e.end)}<small>${e.end === today ? "poslední den" : ""}</small>`)).join("")}</section>`;
+  if (rest.length) html += `<section class="xsec"><h2 class="xh">Probíhá <small>${rest.length}</small></h2><div class="xgrid">${rest.map(e => {
+    const g = GAL[e.gallery] || { name: "?", color: "var(--accent)" };
+    return `<article class="xcard" style="--c:${g.color}" data-ex="${esc(e.id)}">
+      <div class="fimg">${e.image ? `<img src="${esc(e.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : `<div class="fb">${esc(e.title)}</div>`}</div>
+      <h3>${esc(e.title)}</h3><div class="xg">${esc(g.name)}</div>
+      ${e.artists?.length ? `<div class="xa">${esc(e.artists.slice(0, 3).join(", "))}</div>` : ""}
+      <div class="xe">${e.end ? `do ${shortDate(e.end)}` : "dlouhodobě"}</div></article>`;
+  }).join("")}</div></section>`;
+  if (upcomingEx.length) html += `<section class="xsec"><h2 class="xh">Připravuje se</h2>${upcomingEx.map(e =>
+    exRow(e, `od ${dayLabel(e.start)}<small>${e.end ? "do " + shortDate(e.end) : ""}</small>`)).join("")}</section>`;
+  main.innerHTML = html;
+}
+
+function renderGalleryPanel() {
+  const cnt = new Map();
+  for (const e of EX) if (passesEx(e, "galleries")) cnt.set(e.gallery, (cnt.get(e.gallery) || 0) + 1);
+  const gl = Object.values(GAL).filter(g => cnt.has(g.id) || state.galleries.has(g.id)).sort((a, b) => a.name.localeCompare(b.name, "cs"));
+  $("#pGal").innerHTML = (state.galleries.size ? `<h5>Galerie<button type="button" data-clear="galleries">zrušit</button></h5>` : "<h5>Galerie</h5>")
+    + gl.map(g => `<label class="opt" style="--c:${g.color}"><input type="checkbox" data-gal="${esc(g.id)}"${state.galleries.has(g.id) ? " checked" : ""}> ${esc(g.name)}<span class="cnt">${cnt.get(g.id) || 0}</span></label>`).join("");
+  $("#nGal").textContent = state.galleries.size || "";
+  $("#active").innerHTML = [...state.galleries].map(id => `<button class="chip-x" type="button" data-rm="galleries" data-v="${esc(id)}">${esc(GAL[id]?.name || id)}</button>`).join("");
+}
+
+function openEx(id) {
+  const e = exIndex.get(id); if (!e) return;
+  const g = GAL[e.gallery] || {};
+  const dates = [e.start && shortDate(e.start), e.end && shortDate(e.end)].filter(Boolean).join(" – ");
+  $("#modal").innerHTML = `<button class="mclose" type="button" aria-label="Zavřít">×</button>
+    <div class="mbody" style="--c:${g.color || "var(--accent)"}">
+      <div>${e.image ? `<div class="fimg" style="aspect-ratio:auto"><img src="${esc(e.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"></div>` : ""}</div>
+      <div>
+        <h2>${esc(e.title)}</h2>
+        <div class="orig" style="color:${g.color}">${esc(g.name || "")}${dates ? " · " + esc(dates) : ""}</div>
+        <div class="mtags">${(e.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+        ${e.text ? `<p class="plot">${esc(e.text)}</p>` : ""}
+        <div class="crew">${e.artists?.length ? `Vystavují <b>${esc(e.artists.join(", "))}</b><br>` : ""}${e.curators?.length ? `Kurátorství <b>${esc(e.curators.join(", "))}</b>` : ""}</div>
+        ${e.opening?.date || e.events?.length ? `<div class="mh">Akce</div>` : ""}
+        ${e.opening?.date ? `<div class="mrow" style="--c:${g.color}"><span class="d">${dayLabel(e.opening.date)}</span><span class="h">${e.opening.time || ""}</span><span class="c">Vernisáž</span><span></span></div>` : ""}
+        ${(e.events || []).map(v => `<div class="mrow${v.date < today ? " past" : ""}" style="--c:${g.color}"><span class="d">${dayLabel(v.date)}</span><span class="h">${v.time || ""}</span><span class="c">${esc(v.title)}</span><span></span></div>`).join("")}
+        <div class="crew" style="margin-top:22px">${g.address ? `<a class="mlink" style="margin:0" href="${esc(g.maps || "#")}" target="_blank" rel="noopener">${esc(g.address)}</a><br>` : ""}</div>
+        ${e.url ? `<a class="mlink" href="${esc(e.url)}" target="_blank" rel="noopener">Detail výstavy ↗</a>` : ""}
+      </div>
+    </div>`;
+  $(".mclose").onclick = closeFilm;
+  $("#modal").scrollTop = 0;
+  document.body.classList.add("modal-on");
+}
+
 /* ---------- events ---------- */
+$("#sections").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.section = b.dataset.s; state.solo = null; state.q = ""; $("#q").value = "";
+  writeHash(); persist(); render(); scrollTo(0, 0);
+});
 $("#views").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.view = b.dataset.v; persist(); render(); scrollTo(0, 0); });
 $("#days").addEventListener("click", e => {
   const b = e.target.closest("[data-day]"); if (!b) return;
@@ -724,6 +900,7 @@ $("#filters").addEventListener("change", e => {
   }
   if (t.dataset.cin) t.checked ? state.off.delete(t.dataset.cin) : state.off.add(t.dataset.cin);
   else if (t.dataset.cat) t.checked ? state.cats.add(t.dataset.cat) : state.cats.delete(t.dataset.cat);
+  else if (t.dataset.gal) t.checked ? state.galleries.add(t.dataset.gal) : state.galleries.delete(t.dataset.gal);
   else if (t.dataset.gen) t.checked ? state.genres.add(t.dataset.gen) : state.genres.delete(t.dataset.gen);
   else if (t.dataset.cou) t.checked ? state.countries.add(t.dataset.cou) : state.countries.delete(t.dataset.cou);
   else return;
@@ -738,6 +915,8 @@ main.addEventListener("click", e => {
   if (e.target.closest("a")) return;
   const only = e.target.closest("[data-only]");
   if (only) return solo(only.dataset.only, only.dataset.goto);
+  const ex = e.target.closest("[data-ex]");
+  if (ex) return openEx(ex.dataset.ex);
   const bl = e.target.closest("[data-block]");
   if (bl) return openBlock(bl.dataset.block);
   const el = e.target.closest("[data-film]");
