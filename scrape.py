@@ -15,10 +15,10 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred, artmap, goout, jlbjlt, kinokinokino, letka, mlp, svepomoc  # noqa: E402
+from sources import alfred, artmap, goout, jlbjlt, kinokinokino, letka, mlp, narodni, svandovo, svepomoc  # noqa: E402
 EXHIBITION_DAYS = 30
 
-EXTRA_SOURCES = [alfred, letka, mlp, svepomoc]
+EXTRA_SOURCES = [alfred, letka, mlp, svepomoc, narodni, svandovo]
 FILL_FROM_CSFD = ("rating", "ratingCount", "genres", "countries", "year", "directors", "actors", "poster", "plot", "originalTitle", "duration")
 
 
