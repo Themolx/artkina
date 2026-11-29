@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from sources import alfred, artmap, goout, jlbjlt, kinokinokino, letka, mlp, narodni, svandovo, svepomoc  # noqa: E402
 EXHIBITION_DAYS = 30
+# ČSFD (multiplexy i artová kina) stahujeme jen na --period, vlastní zdroje a kinokinokino až na PROGRAM_DAYS dní
+PROGRAM_DAYS = 60
 
 EXTRA_SOURCES = [alfred, letka, mlp, svepomoc, narodni, svandovo]
 FILL_FROM_CSFD = ("rating", "ratingCount", "genres", "countries", "year", "directors", "actors", "poster", "plot", "originalTitle", "duration")
@@ -214,7 +216,7 @@ async def fetch(page, url: str, ready: str) -> str:
             await asyncio.sleep(3 + attempt * 5)
 
 
-async def main(period: str, everything: bool, concurrency: int):
+async def main(period: str, everything: bool, concurrency: int, days: int):
     cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
 
     async with async_playwright() as p:
@@ -231,7 +233,9 @@ async def main(period: str, everything: bool, concurrency: int):
             raise SystemExit("ČSFD nevrátilo žádné projekce (Anubis nebo změna HTML), data nepřepisuju")
 
         start = date.today().isoformat()
-        end = max([s["date"] for s in screenings] + [(date.today() + timedelta(days=6)).isoformat()])
+        csfd_end = max(s["date"] for s in screenings)
+        end = max(csfd_end, (date.today() + timedelta(days=days - 1)).isoformat())
+        print(f"  okno: ČSFD do {csfd_end}, ostatní zdroje do {end}")
         extra_films = {}
         for src in EXTRA_SOURCES:
             try:
@@ -338,6 +342,8 @@ async def main(period: str, everything: bool, concurrency: int):
     out = {
         "generated": datetime.now().isoformat(timespec="minutes"),
         "period": period,
+        "csfdUntil": csfd_end,
+        "until": end,
         "source": url,
         "cinemas": cinemas,
         "films": films,
@@ -357,5 +363,6 @@ if __name__ == "__main__":
     ap.add_argument("--period", default="week", choices=["today", "tomorrow", "weekend", "week", "month", "all"])
     ap.add_argument("--all-films", action="store_true", help="stáhnout detaily i pro filmy jen v multiplexech")
     ap.add_argument("-j", "--concurrency", type=int, default=4)
+    ap.add_argument("--days", type=int, default=PROGRAM_DAYS, help="kolik dní dopředu brát z vlastních zdrojů a kinokinokino")
     a = ap.parse_args()
-    asyncio.run(main(a.period, a.all_films, a.concurrency))
+    asyncio.run(main(a.period, a.all_films, a.concurrency, a.days))
