@@ -11,6 +11,17 @@ EVENT_TYPES = {
     "instalace", "festival", "party", "akce", "vernisáž", "projekce", "čtení",
     "diskuze", "tanec", "site-specific", "procházka", "komentovaná prohlídka",
 }
+# typ akce určuje sekci webu: místo se zakládá zvlášť pro každý druh (sekce se v UI bere z kind místa)
+#   stage -> Divadlo, club -> Kino, music -> Koncerty (UI ji ukazuje jen v sekci koncerty, jinde nikdy)
+# ostatní typy (výstavy pokrývá artmap, přednášky, workshopy, procházky...) vynecháváme
+KIND_OF = {
+    "divadlo": "stage", "performance": "stage", "tanec": "stage", "site-specific": "stage", "čtení": "stage",
+    "projekce": "club",
+    "koncert": "music", "party": "music",
+}
+ID_PREFIX = {"stage": "jlbjlt-", "club": "jlbjlt-film-", "music": "jlbjlt-hudba-"}
+# přesunuté a zrušené akce jlbjlt nechává v seznamu s upraveným názvem vedle nového termínu
+CANCELLED = re.compile(r"^\W*(přesunuto|zrušeno|odloženo)\b", re.I)
 
 
 def _slugify(text: str) -> str:
@@ -89,6 +100,7 @@ async def scrape(page, start: str, end: str) -> dict:
         return {"cinemas": cinemas, "films": films, "screenings": screenings}
 
     raw = await page.evaluate(EXTRACT_JS)
+    skipped = {}
 
     for ev in raw:
         time_str = ev.get("time", "")
@@ -105,15 +117,21 @@ async def scrape(page, start: str, end: str) -> dict:
         venue, city, event_type = _parse_place(ev["placeInfo"])
         if not venue or venue in SKIP_VENUES:
             continue
+        if CANCELLED.search(ev["title"]):
+            continue
+        kind = KIND_OF.get(event_type.lower())
+        if kind is None:
+            skipped[event_type.lower()] = skipped.get(event_type.lower(), 0) + 1
+            continue
 
         slug = _slugify(venue)
-        cid = "jlbjlt-" + slug
+        cid = ID_PREFIX[kind] + slug
         if cid not in cinemas:
             cinemas[cid] = {
                 "id": cid,
-                "slug": slug,
+                "slug": slug if kind == "stage" else cid,
                 "name": venue,
-                "kind": "stage",
+                "kind": kind,
                 "address": city,
                 "maps": "",
                 "web": "",
@@ -151,10 +169,11 @@ async def scrape(page, start: str, end: str) -> dict:
             "hall": "",
             "ticket": "",
             "color": "",
-            "note": event_type,
         })
 
     screenings.sort(key=lambda s: (s["date"], s["time"]))
+    if skipped:
+        print(f"  jlbjlt: vynecháno podle typu {dict(sorted(skipped.items()))}")
     return {"cinemas": cinemas, "films": films, "screenings": screenings}
 
 
@@ -175,6 +194,6 @@ if __name__ == "__main__":
             print(f"  {c['name']}")
         for s in res["screenings"][:10]:
             f = res["films"][s["film"]]
-            print(f"  {s['date']} {s['time']} {f['title']} @ {res['cinemas'][s['cinema']]['name']} [{s['note']}]")
+            print(f"  {s['date']} {s['time']} {f['title']} @ {res['cinemas'][s['cinema']]['name']} [{res['cinemas'][s['cinema']]['kind']}, {f['genres'][0]}]")
 
     asyncio.run(_test())
