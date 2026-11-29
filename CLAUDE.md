@@ -21,7 +21,8 @@ open index.html             # čte data/program.js přes <script>, funguje i z f
 
 1. ČSFD `https://www.csfd.cz/kino/1-praha/?period=week` přes Playwright (stránka je za Anubis PoW, proto `fetch()` čeká na skutečný obsah a 3× opakuje). Když ČSFD nevrátí nic, skript skončí a data nepřepíše.
 2. Okno: `start` = dnes, `csfd_end` = poslední den z ČSFD, `end` = max(`csfd_end`, dnes + `PROGRAM_DAYS` - 1). Multiplexy (jen z ČSFD) proto končí dřív než zbytek, UI to ukazuje poznámkou.
-3. `EXTRA_SOURCES` (alfred, letka, mlp, svepomoc, narodni, svandovo) se volají jako `src.scrape(start, end)`. Pak `kinokinokino.merge`, `jlbjlt.scrape` (Playwright stránka), `goout.program`.
+3. `EXTRA_SOURCES` (alfred, letka, mlp, svepomoc, narodni, svandovo) se volají jako `src.scrape(start, end)`. Pak `kinokinokino.merge`, `jlbjlt.scrape` (Playwright stránka), `goout.program` a nakonec `idivadlo.merge`.
+   - `idivadlo.fetch` (pražský blok programového kalendáře i-divadlo.cz) běží od začátku `main` ve vlákně, protože robots.txt chce `Crawl-delay: 10` a 30 dní (`idivadlo.DAYS`) trvá asi 5 minut (strop `TIME_LIMIT`). `merge` napojí řádky na už známá divadla (`goout.venue_key`, přednost má scéna v `[ ]`), stejný termín ±15 min jen doplní (vyprodáno, ENG, lístek), jinak přidá nové místo `idivadlo-<slug>` a představení. Divadla s vlastním modulem jsou v `idivadlo.SKIP`. Data jsou pod CC BY-NC-ND 4.0, odkaz v patičce `index.html` musí zůstat.
 4. Detaily filmů z ČSFD pro všechno kromě multiplexů (`--all-films` i pro ně), cache v `cache/films.json` verzovaná přes `FILM_V`. Zvýšením `FILM_V` se cache zneplatní.
 5. `enrich_from_csfd` doplní vlastním zdrojům hodnocení, plakát atd. podle normalizovaného názvu.
 6. Výstavy: `artmap.scrape` + `goout.exhibitions` na `EXHIBITION_DAYS` (30). Když artmap selže, drží se výstavy z minulého `program.json`.
