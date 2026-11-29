@@ -175,6 +175,8 @@ a.slot:hover { border-color: var(--sc); }
 .prow:hover .buy, .buy:hover { border-color: var(--c); color: var(--c); }
 .buy.ghost { border-color: var(--rule); color: var(--ink-3); }
 .buy.running { background: var(--c); border-color: var(--c); color: #fff; }
+.buy .avail { display: inline-block; width: 28px; height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; margin-left: 2px; vertical-align: middle; }
+.buy .avail i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
 .prow.past { opacity: .35; }
 .now-mark { height: 0; border-top: 2px solid var(--accent); position: relative; margin: -1px 0; }
 .now-mark span { position: absolute; left: 0; top: -10px; background: var(--accent); color: #fff; font: 700 10px/1 Inter; padding: 4px 7px; border-radius: 9px; letter-spacing: .3px; }
@@ -507,10 +509,16 @@ function tagList(s, f, { rating = true } = {}) {
   return html;
 }
 
+function availBar(s) {
+  if (s.availability == null || s.soldOut || isPast(s)) return "";
+  const pct = Math.round(s.availability * 100);
+  const fill = 100 - pct;
+  return ` <span class="avail" title="${fill} % obsazeno"><i style="width:${fill}%"></i></span>`;
+}
 function buyBtn(s) {
   if (isRunning(s)) return `<span class="buy running">Probíhá</span>`;
   if (s.soldOut && !isPast(s)) return `<span class="buy ghost">Vyprodáno</span>`;
-  if (s.ticket && !isPast(s)) return `<a class="buy" href="${esc(s.ticket)}" target="_blank" rel="noopener">${ticketIcon}${esc(s.price || "Vstupenky")}</a>`;
+  if (s.ticket && !isPast(s)) return `<a class="buy" href="${esc(s.ticket)}" target="_blank" rel="noopener">${ticketIcon}${esc(s.price || "Vstupenky")}${availBar(s)}</a>`;
   return `<span class="buy ghost">${!isPast(s) && s.price ? esc(s.price) : "Detail"}</span>`;
 }
 
