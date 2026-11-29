@@ -88,6 +88,7 @@ def scrape(start: str, end: str) -> dict:
                 "cinema": ID, "film": fid, "date": e["businessDay"], "time": e["eventDateTime"][11:16],
                 "lang": lang_of(e), "is3d": "3d" in e.get("attributeIds", []), "hall": "IMAX",
                 "ticket": TICKET.format(e["id"]), "color": "", "soldOut": bool(e.get("soldOut")),
+                "availability": round(e["availabilityRatio"], 3) if e.get("availabilityRatio") is not None else None,
                 "src": "imaxflora", "ccEvent": e["id"],
             })
     screenings.sort(key=lambda x: (x["date"], x["time"]))
@@ -139,6 +140,8 @@ def merge(res, cinemas: dict, screenings: list, titles: dict) -> dict:
             s["lang"] = s.get("lang") or hit["lang"]
             s["is3d"] = s.get("is3d") or hit["is3d"]
             s["soldOut"] = hit["soldOut"]
+            if hit.get("availability") is not None:
+                s["availability"] = hit["availability"]
             cc_title = cc_films[hit["film"]]["title"]
             if norm(cc_title) != norm(titles.get(s["film"], ("",))[0]) and not s.get("note"):
                 s["note"] = cc_title  # např. maraton, který ČSFD vede pod prvním filmem
