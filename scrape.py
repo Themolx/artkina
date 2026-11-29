@@ -15,9 +15,9 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred  # noqa: E402
+from sources import alfred, letka  # noqa: E402
 
-EXTRA_SOURCES = [alfred]
+EXTRA_SOURCES = [alfred, letka]
 DATA = ROOT / "data"
 CACHE = ROOT / "cache" / "films.json"
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
