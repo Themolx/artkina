@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from html import unescape
 from zoneinfo import ZoneInfo
 
-from sources import goout
+from sources import goout, ra
 from sources.goout import loc, norm, same_venue, short
 
 PRAGUE = ZoneInfo("Europe/Prague")
@@ -220,7 +220,7 @@ def program(start: str, end: str, cinemas: dict, screenings: list) -> dict:
     Vrací {"cinemas", "films", "screenings", "stats"}.
     """
     out = {"cinemas": {}, "films": {}, "screenings": [],
-           "stats": {"goout": 0, "punctum": 0, "punctumFilm": 0, "known": 0, "rejected": 0, "reasons": {}}}
+           "stats": {"goout": 0, "punctum": 0, "punctumFilm": 0, "ra": 0, "known": 0, "rejected": 0, "reasons": {}}}
     known = Known(cinemas, screenings)
 
     try:
@@ -290,6 +290,18 @@ def program(start: str, end: str, cinemas: dict, screenings: list) -> dict:
             **({"cats": ["festivaly"]} if "festivals_music" in tags else {}),
         })
         out["stats"]["goout"] += 1
+    # Resident Advisor: elektronika a experiment z ra.co
+    try:
+        rares = ra.scrape(start, end, cinemas, music_venues, known)
+        for s in rares["screenings"]:
+            out["screenings"].append(s)
+            out["films"][s["film"]] = rares["films"][s["film"]]
+            out["cinemas"].setdefault(s["cinema"], rares["cinemas"].get(s["cinema"]) or cinemas.get(s["cinema"]))
+        out["stats"]["ra"] = rares["stats"]["ra"]
+        out["stats"]["known"] += rares["stats"]["known"]
+    except Exception as e:  # noqa: BLE001
+        print(f"  koncerty: RA nedostupné ({e})")
+
     out["screenings"].sort(key=lambda x: (x["date"], x["time"]))
     return out
 
