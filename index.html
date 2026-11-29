@@ -323,7 +323,7 @@ footer a { text-decoration: underline; }
 <footer>
   <div class="wrap">
     <span id="gen"></span>
-    <span>Data: <a href="https://www.csfd.cz/kino/1-praha/" target="_blank" rel="noopener">ČSFD</a>, <a href="https://www.kinokinokino.cz" target="_blank" rel="noopener">kinokinokino</a> a weby kin. Neoficiální přehled.</span>
+    <span>Data: <a href="https://www.csfd.cz/kino/1-praha/" target="_blank" rel="noopener">ČSFD</a>, <a href="https://www.kinokinokino.cz" target="_blank" rel="noopener">kinokinokino</a>, <a href="https://goout.net" target="_blank" rel="noopener">GoOut</a>, <a href="https://www.artmap.cz" target="_blank" rel="noopener">ArtMap</a> a weby kin a divadel. Neoficiální přehled.</span>
   </div>
 </footer>
 
@@ -364,7 +364,7 @@ const SHORT = {
   "Kino Pilotů": "Pilotů", "Modřanský biograf": "Modřanský biograf", "Alfred ve dvoře": "Alfred ve dvoře",
 };
 const short = n => SHORT[n] || n.replace(/^Kino\s+/, "").replace(/^Cinema City\s+/, "CC ").replace(/^CineStar Praha\s*-\s*/, "CineStar ").replace(/^Premiere Cinemas Praha\s+/, "Premiere ");
-const KINDS = [["art", "Artová kina"], ["stage", "Kluby a divadla"], ["local", "Sousedská kina"], ["multiplex", "Multiplexy"]];
+const KINDS = [["art", "Artová kina"], ["stage", "Kluby a divadla"], ["local", "Sousedská kina"], ["club", "Kluby a jiná místa"], ["multiplex", "Multiplexy"]];
 const KIND_ORDER = Object.fromEntries(KINDS.map(([k], i) => [k, i]));
 
 const cinemas = Object.values(P.cinemas).sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.name.localeCompare(b.name, "cs"));

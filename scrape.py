@@ -15,7 +15,7 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred, artmap, jlbjlt, kinokinokino, letka, mlp, svepomoc  # noqa: E402
+from sources import alfred, artmap, goout, jlbjlt, kinokinokino, letka, mlp, svepomoc  # noqa: E402
 EXHIBITION_DAYS = 30
 
 EXTRA_SOURCES = [alfred, letka, mlp, svepomoc]
@@ -264,6 +264,18 @@ async def main(period: str, everything: bool, concurrency: int):
         except Exception as e:  # noqa: BLE001
             print(f"  ! jlbjlt: {e}")
 
+        try:
+            go = goout.program(start, end, cinemas)
+            cinemas.update(go["cinemas"])
+            extra_films.update(go["films"])
+            screenings.extend(go["screenings"])
+            for fid, t in go["csfd"].items():
+                titles.setdefault(fid, t)
+            print(f"  goout: {go['stats']['play']} divadelních a {go['stats']['film']} filmových termínů "
+                  f"v {len(go['cinemas'])} místech ({go['stats']['skipped']} přeskočeno)")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! goout: {e}")
+
         wanted = {s["film"] for s in screenings if s["film"] in titles and (
                   everything or cinemas[s["cinema"]]["kind"] != "multiplex")}
         todo = [fid for fid in wanted if cache.get(fid, {}).get("v") != FILM_V]
@@ -316,6 +328,12 @@ async def main(period: str, everything: bool, concurrency: int):
         # keep the last known exhibitions rather than blanking the section on a transient failure
         prev = json.loads((DATA / "program.json").read_text())
         galleries, exhibitions = prev.get("galleries", {}), prev.get("exhibitions", [])
+    try:
+        gst = goout.exhibitions(date.today().isoformat(), (date.today() + timedelta(days=EXHIBITION_DAYS)).isoformat(),
+                                galleries, exhibitions)
+        print(f"  goout: {gst['added']} nových výstav, {gst['known']} už z artmap, {gst['events']} doprovodných akcí připojeno")
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! goout výstavy: {e}")
 
     out = {
         "generated": datetime.now().isoformat(timespec="minutes"),
