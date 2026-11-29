@@ -6,6 +6,7 @@ import asyncio
 import json
 import re
 import sys
+import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from playwright.async_api import async_playwright
 BASE = "https://www.csfd.cz"
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from sources import alfred, artmap, goout, jlbjlt, kinokinokino, letka, mlp, narodni, svandovo, svepomoc  # noqa: E402
+from sources import alfred, artmap, goout, idivadlo, jlbjlt, kinokinokino, letka, mlp, narodni, svandovo, svepomoc  # noqa: E402
 EXHIBITION_DAYS = 30
 # ČSFD (multiplexy i artová kina) stahujeme jen na --period, vlastní zdroje a kinokinokino až na PROGRAM_DAYS dní
 PROGRAM_DAYS = 60
@@ -219,6 +220,12 @@ async def fetch(page, url: str, ready: str) -> str:
 async def main(period: str, everything: bool, concurrency: int, days: int):
     cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
 
+    # i-divadlo chce Crawl-delay 10 s, takže 30 dní trvá asi 5 minut: stahuje se ve vlákně souběžně s ČSFD
+    idiv = {"rows": []}
+    idiv_end = (date.today() + timedelta(days=min(days, idivadlo.DAYS) - 1)).isoformat()
+    idiv_thread = threading.Thread(target=lambda: idiv.update(rows=idivadlo.fetch(date.today().isoformat(), idiv_end)), daemon=True)
+    idiv_thread.start()
+
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
         ctx = await browser.new_context(user_agent=UA, locale="cs-CZ", viewport={"width": 1280, "height": 900})
@@ -279,6 +286,18 @@ async def main(period: str, everything: bool, concurrency: int, days: int):
                   f"v {len(go['cinemas'])} místech ({go['stats']['skipped']} přeskočeno)")
         except Exception as e:  # noqa: BLE001
             print(f"  ! goout: {e}")
+
+        idiv_thread.join(timeout=idivadlo.TIME_LIMIT + 60)
+        try:
+            ires = idivadlo.merge(idiv["rows"], cinemas, screenings)
+            cinemas.update(ires["cinemas"])
+            extra_films.update(ires["films"])
+            screenings.extend(ires["screenings"])
+            st = ires["stats"]
+            print(f"  i-divadlo: {len(idiv['rows'])} řádků do {idiv_end}, {st['added']} přidáno, {st['enriched']} doplněno, "
+                  f"{st['venues']} nových míst, {st['skipped']} přeskočeno (vlastní moduly)")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! i-divadlo: {e}")
 
         wanted = {s["film"] for s in screenings if s["film"] in titles and (
                   everything or cinemas[s["cinema"]]["kind"] != "multiplex")}
