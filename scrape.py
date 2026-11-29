@@ -306,7 +306,7 @@ async def main(period: str, everything: bool, concurrency: int, days: int):
             screenings.extend(kres["screenings"])
             st = kres["stats"]
             print(f"  koncerty: {st['goout']} z GoOut, {st['punctum']} z Punctum (+{st['punctumFilm']} projekcí), "
-                  f"{st['known']} už v datech, {st['rejected']} neprošlo filtrem {st['reasons']}")
+                  f"{st['ra']} z RA, {st['known']} už v datech, {st['rejected']} neprošlo filtrem {st['reasons']}")
         except Exception as e:  # noqa: BLE001
             print(f"  ! koncerty: {e}")
 
