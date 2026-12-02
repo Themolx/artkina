@@ -1,7 +1,8 @@
-"""Resident Advisor (ra.co) koncerty v Praze přes veřejný GraphQL endpoint.
+"""Resident Advisor (ra.co) koncerty v Praze přes interní GraphQL endpoint.
 
 RA pokrývá elektroniku, experiment a klubovou scénu (Roxy, Ankali, Cross, Punctum, Bike Jesus, Kasárna Karlín,
-Bukanyr, Fuchs2, Café V Lese atd.). API vrací aktuální eventy bez autentizace.
+Bukanyr, Fuchs2, Café V Lese atd.). Endpoint eventListings s filtrem listingDate vrací budoucí akce
+pro danou oblast. Stránkování po 50 položkách, max 3 stránky (150 eventů).
 """
 
 import re
@@ -19,15 +20,31 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
 
 QUERY = """
 {
-  events(areaId: %d, type: POPULAR, limit: %d) {
-    id title date startTime endTime contentUrl cost attending
-    venue { id name address website contentUrl location { latitude longitude } }
-    artists { name }
-    genres { name }
-    flyerFront
+  eventListings(
+    filters: {
+      areas: { eq: %d }
+      listingDate: { gte: "%s", lte: "%s" }
+    }
+    pageSize: %d
+    page: %d
+  ) {
+    data {
+      id
+      event {
+        id title date startTime endTime contentUrl cost attending
+        venue { id name address website contentUrl location { latitude longitude } }
+        artists { name }
+        genres { name }
+        flyerFront
+      }
+    }
+    totalResults
   }
 }
 """
+
+PAGE_SIZE = 50
+MAX_PAGES = 3
 
 session = requests.Session()
 session.headers.update({
@@ -48,6 +65,9 @@ GENRE_MAP = {
     "minimal": "minimal", "dub": "dub", "downtempo": "downtempo",
     "noise": "noise", "idm": "IDM", "psychedelic": "psychedelie",
     "ghetto tech": "ghetto tech",
+    "disco": "disco", "funk / soul": "funk",
+    "hip-hop": "hip-hop", "club": "club",
+    "jungle": "jungle", "psytrance": "psytrance",
 }
 
 
@@ -67,21 +87,27 @@ def _day_time(ts: str) -> tuple:
     return (m.group(1), m.group(2)) if m else ("", "")
 
 
-def fetch(start: str, end: str, limit: int = 80) -> list:
-    """Stáhne populární pražské eventy z RA. Vrací surový seznam eventů."""
-    q = QUERY % (AREA_PRAGUE, limit)
-    r = session.post(GRAPHQL, json={"query": q}, timeout=30)
-    r.raise_for_status()
-    data = r.json()
-    if "errors" in data:
-        raise RuntimeError(f"RA GraphQL: {data['errors'][0].get('message', data['errors'])}")
-    events = (data.get("data") or {}).get("events") or []
-    out = []
-    for e in events:
-        day, _ = _day_time(e.get("date"))
-        if day and start <= day <= end:
-            out.append(e)
-    return out
+def fetch(start: str, end: str) -> list:
+    """Stáhne pražské eventy z RA v daném období. Vrací surový seznam eventů."""
+    all_events = []
+    for page in range(1, MAX_PAGES + 1):
+        q = QUERY % (AREA_PRAGUE, start, end, PAGE_SIZE, page)
+        r = session.post(GRAPHQL, json={"query": q}, timeout=30)
+        r.raise_for_status()
+        data = r.json()
+        if "errors" in data:
+            raise RuntimeError(f"RA GraphQL: {data['errors'][0].get('message', data['errors'])}")
+        listings = (data.get("data") or {}).get("eventListings") or {}
+        items = listings.get("data") or []
+        total = listings.get("totalResults") or 0
+        for item in items:
+            ev = item.get("event")
+            if ev:
+                all_events.append(ev)
+        if page * PAGE_SIZE >= total:
+            break
+        time.sleep(0.3)
+    return all_events
 
 
 def venue_record(v: dict) -> dict:
