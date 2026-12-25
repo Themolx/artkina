@@ -30,6 +30,7 @@ except Exception:  # noqa: BLE001
 URL = os.environ.get("ARTKINA_URL", "https://themolx.github.io/artkina/data/program.json")
 CACHE = Path(os.environ.get("ARTKINA_CACHE", Path.home() / ".cache" / "artkina" / "program.json"))
 TTL = 3600
+MAX_AGE = timedelta(days=3)  # sběr běží několikrát denně, starší data už nejsou program na dnešek
 DAYS_CS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"]
 CAT_LABEL = {"deti-rodina": "děti a rodina", "legendy": "legendy", "seniori": "senioři",
              "divadlo-v-kine": "divadlo v kině", "festivaly": "festival", "premiery": "premiéra",
@@ -45,10 +46,29 @@ def norm(s) -> str:
     return re.sub(r"\s+", " ", s.lower()).strip()
 
 
-def load(path: str | None, refresh: bool) -> dict:
+def check_age(P: dict, source: str, allow_old: bool) -> dict:
+    """Stará data (kopie v repu, cache po nepovedeném stažení) by vypadala jako dnešní program."""
+    try:
+        made = datetime.fromisoformat(str(P.get("generated"))).replace(tzinfo=None)
+    except ValueError:
+        made = None
+    if made and now().replace(tzinfo=None) - made <= MAX_AGE:
+        return P
+    when = f"z {made.day}. {made.month}. {made.year}" if made else "neznámo z kdy"
+    if not allow_old:
+        sys.exit(f"STARÁ DATA: {source} je {when}, dnešní program v tom není. Neodpovídej podle nich.\n"
+                 f"Čerstvá data jsou na {URL}\n"
+                 "Když se nedají stáhnout (třeba je doména themolx.github.io v tomhle prostředí blokovaná), "
+                 "řekni to uživateli. Volba --stara je použije i tak.")
+    print(f"(pozor: data jsou {when}, dnešní program v nich není)")
+    return P
+
+
+def load(path: str | None, refresh: bool, allow_old: bool = False) -> dict:
     if path:
         text = Path(path).read_text()
-        return json.loads(text[text.index("{"):].rstrip().rstrip(";")) if path.endswith(".js") else json.loads(text)
+        return check_age(json.loads(text[text.index("{"):].rstrip().rstrip(";")) if path.endswith(".js")
+                         else json.loads(text), path, allow_old)
     fresh = CACHE.exists() and time.time() - CACHE.stat().st_mtime < TTL
     if not fresh or refresh:
         try:
@@ -62,7 +82,7 @@ def load(path: str | None, refresh: bool) -> dict:
             if not CACHE.exists():
                 sys.exit(f"Nepodařilo se stáhnout {URL}: {e}")
             print(f"(pozor: stažení selhalo, používám starší cache: {e})", file=sys.stderr)
-    return json.loads(CACHE.read_text())
+    return check_age(json.loads(CACHE.read_text()), "program z webu nebo z cache", allow_old)
 
 
 def parse_day(s: str, today: date) -> date:
@@ -322,6 +342,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--file", help="místní program.json/program.js místo stažení")
     ap.add_argument("--refresh", action="store_true", help="ignorovat cache")
+    ap.add_argument("--stara", action="store_true", help="použít i data starší než 3 dny")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("info")
@@ -365,7 +386,7 @@ def main():
     p.add_argument("--limit", type=int, default=25)
 
     a = ap.parse_args()
-    P = load(a.file, a.refresh)
+    P = load(a.file, a.refresh, a.stara)
     {"info": cmd_info, "program": cmd_program, "film": cmd_film,
      "mista": cmd_mista, "vystavy": cmd_vystavy}[a.cmd](P, a)
 

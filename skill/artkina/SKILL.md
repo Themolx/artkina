@@ -11,7 +11,9 @@ Data jsou jeden JSON (`program.json`), který GitHub Action obnovuje 3× denně.
 python3 ~/.claude/skills/artkina/scripts/artkina.py <příkaz> [volby]
 ```
 
-Skript potřebuje jen Python 3.9+ bez balíčků. Data stáhne z `https://themolx.github.io/artkina/data/program.json` a hodinu drží v `~/.cache/artkina/`. Volba `--refresh` vynutí nové stažení. `--file data/program.json` použije místní soubor (např. v repu artkina).
+Skript potřebuje jen Python 3.9+ bez balíčků. Data stáhne z `https://themolx.github.io/artkina/data/program.json` a hodinu drží v `~/.cache/artkina/`. Volba `--refresh` vynutí nové stažení. `--file cesta.json` použije místní soubor.
+
+Data starší než 3 dny skript odmítne hláškou `STARÁ DATA`. Kopie `data/program.json` v repu je starý snapshot, jako záloha za web se nehodí. Když web není dostupný, řekni to uživateli a program si nedomýšlej ani neber z kopie. `--stara` je jen pro práci na kódu.
 
 ## Příkazy
 
