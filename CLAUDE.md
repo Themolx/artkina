@@ -5,7 +5,7 @@ Program pražských artových kin, divadel a výstav v jednom statickém webu. S
 ## Jak to běží
 
 - `.github/workflows/update.yml`: cron `0 4,10,15 * * *` (TZ Europe/Prague), `workflow_dispatch` a push do `main`. Nainstaluje Playwright Chromium, obnoví `cache/films.json` z Actions cache, spustí `python scrape.py` a nasadí `_site/` (jen `index.html` + `data/program.{js,json}`) na Pages.
-- Commitnutý `data/program.json` je jen lokální snapshot. Živá data jsou ta z Pages, CI je do repa nezapisuje.
+- Commitnutý `data/program.json` je jen lokální snapshot. Živá data jsou ta z Pages, CI je do repa nezapisuje. Skill data starší než 3 dny odmítne (`--stara` je pustí).
 - Na PR neběží žádné checky. Workflow se pustí až po merge do `main`. Limit jobu je 30 minut.
 
 ## Lokálně
