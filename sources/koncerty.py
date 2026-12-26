@@ -10,15 +10,18 @@ jóga, tančírny, přednášky a křty knih se vynechávají, zbytek jsou konce
 
 import re
 import time
+import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from html import unescape
 from zoneinfo import ZoneInfo
+
+from bs4 import BeautifulSoup
 
 from sources import goout, ra
 from sources.goout import loc, norm, same_venue, short
 
 PRAGUE = ZoneInfo("Europe/Prague")
-PUNCTUM_API = "https://punctum.cz/api/"
+PUNCTUM_RSS = "https://punctum.cz/rss"
 SAME_SLOT_MIN = 15
 
 # --- filtr GoOut -------------------------------------------------------------------------------------------------
@@ -121,69 +124,82 @@ PUNCTUM_SKIP = re.compile(r"yoga|jóga|tančírn|dancero|nájemnic|komunitn|work
                           r"debat|autorské čtení|reading|^\W*(přesunuto|zrušeno|odloženo)\b", re.I)
 
 
-def _get(url: str):
-    r = goout.session.get(url, timeout=20)
-    r.raise_for_status()
-    return r.json()
-
-
-def _local(ts: str):
-    if not ts:
-        return "", ""
-    d = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(PRAGUE)
-    return d.date().isoformat(), d.strftime("%H:%M")
-
-
 def _text(html: str) -> str:
     return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html or ""))).strip()
 
 
+def _parse_xcal_dt(text: str) -> tuple:
+    """Parsuje xcal:dtstart/dtend ve tvaru 20261228T093000 na (date_iso, HH:MM) v pražském čase."""
+    if not text or len(text) < 8:
+        return "", ""
+    try:
+        # xcal:dtstart je lokální čas (bez timezone info), tak ho bereme přímo
+        d = datetime.strptime(text[:15], "%Y%m%dT%H%M%S")
+        return d.date().isoformat(), d.strftime("%H:%M")
+    except ValueError:
+        return "", ""
+
+
+def _rss_image(description: str) -> str:
+    """Vytáhne URL prvního obrázku z HTML popisu v RSS."""
+    m = re.search(r'<img[^>]+src="([^"]+)"', description or "")
+    return m.group(1) if m else ""
+
+
+def _rss_description_text(description: str) -> str:
+    """Vytáhne čistý text z HTML popisu v RSS (bez obrázku a data)."""
+    soup = BeautifulSoup(description or "", "html.parser")
+    for img in soup.find_all("img"):
+        img.decompose()
+    # První <div> je datum, odstraníme ho
+    first_div = soup.find("div")
+    if first_div:
+        first_div.decompose()
+    return re.sub(r"\s+", " ", soup.get_text(" ")).strip()
+
+
 def punctum(start: str, end: str) -> dict:
     out = {"cinemas": {}, "films": {}, "screenings": [], "stats": {"music": 0, "film": 0, "skipped": 0}}
-    url, events = PUNCTUM_API + "space/", []
-    for _ in range(10):
-        d = _get(url)
-        events += d.get("data") or []
-        url = d.get("next")
-        if not url:
-            break
-        time.sleep(0.3)
-    for e in events:
-        day, hhmm = _local(e.get("date"))
-        if not (start <= day <= end):
+    r = goout.session.get(PUNCTUM_RSS, timeout=20)
+    r.raise_for_status()
+    root = ET.fromstring(r.content)
+    ns = {"xcal": "http://www.w3.org/2002/12/cal/ical#"}
+    for item in root.iter("item"):
+        vevent = item.find(".//xcal:vevent", ns)
+        dtstart = vevent.findtext("xcal:dtstart", "", ns) if vevent else ""
+        day, hhmm = _parse_xcal_dt(dtstart)
+        if not day or not (start <= day <= end):
             continue
-        head = f"{e.get('title') or ''} {e.get('subtitle') or ''}"
+        title_raw = (item.findtext("title") or "").strip()
+        link = (item.findtext("link") or "").strip()
+        slug = link.rstrip("/").split("/")[-1] if link else ""
+        desc_html = item.findtext("description") or ""
+        head = title_raw
         if PUNCTUM_SKIP.search(head):
             out["stats"]["skipped"] += 1
             continue
-        try:
-            det = _get(f"{PUNCTUM_API}event/{e['slug']}/").get("data") or {}
-            time.sleep(0.2)
-        except Exception:  # noqa: BLE001
-            det = {}
-        desc = _text(det.get("description"))
+        desc = _rss_description_text(desc_html)
         is_film = bool(PUNCTUM_FILM.search(head))
         kind = "club" if is_film else "music"
         cid = "punctum-film" if is_film else "punctum"
         out["cinemas"].setdefault(cid, {"id": cid, "kind": kind, **PUNCTUM_VENUE,
                                         "slug": "punctum-film" if is_film else "punctum"})
-        fid = f"punctum-{e['slug']}"
-        img = next((i.get("url") for i in det.get("images") or [] if i.get("url")), "")
-        year = re.search(r"\((\d{4})\)", e.get("title") or "")
-        title = re.sub(r"\s*\(\d{4}\)\s*$", "", e.get("title") or "").strip() if is_film else (e.get("title") or "").strip()
+        fid = f"punctum-{slug}" if slug else f"punctum-{re.sub(r'[^a-z0-9]+', '-', title_raw.lower()).strip('-')}"
+        img = _rss_image(desc_html)
+        year = re.search(r"\((\d{4})\)", title_raw)
+        title = re.sub(r"\s*\(\d{4}\)\s*$", "", title_raw).strip() if is_film else title_raw
         out["films"][fid] = {
-            "id": fid, "title": title, "url": f"https://punctum.cz/event/{e['slug']}", "originalTitle": "",
+            "id": fid, "title": title, "url": link or f"https://punctum.cz/event/{slug}", "originalTitle": "",
             "year": year.group(1) if year else "", "duration": None,
             "genres": ["film"] if is_film else genres_of([], f"{head} {desc}"),
             "countries": [], "directors": [], "actors": [], "rating": None, "ratingCount": None,
-            "poster": f"https://punctum.cz{img}" if img.startswith("/") else img, "plot": short(desc),
+            "poster": img, "plot": short(desc),
             **({} if is_film else {"type": "event"}),
         }
-        entry = (det.get("entry") or "").strip()
         out["screenings"].append({
             "cinema": cid, "film": fid, "date": day, "time": hhmm, "lang": "", "is3d": False,
-            "hall": (e.get("subtitle") or "").strip()[:60], "ticket": f"https://punctum.cz/event/{e['slug']}", "color": "",
-            "price": re.sub(r"\s*CZK", " Kč", entry)[:40], "src": "punctum",
+            "hall": "", "ticket": link or f"https://punctum.cz/event/{slug}", "color": "",
+            "src": "punctum",
         })
         out["stats"]["film" if is_film else "music"] += 1
     return out

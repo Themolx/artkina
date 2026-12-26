@@ -96,7 +96,15 @@ def parse_program(soup: BeautifulSoup) -> list:
         try:
             month_li = li.find_parent("li", class_=re.compile("month"))
             head = clean(month_li.select_one("h2").get_text()) if month_li else ""
-            year = int(re.search(r"\d{4}", head).group())
+            ym = re.search(r"\d{4}", head)
+            if ym:
+                year = int(ym.group())
+            else:
+                # Nadpis měsíce nemá rok: odvodíme z měsíce a dnešního data
+                mt_head = clean(li.select_one("[class*=month_and_time]").get_text(" "))
+                m_name = mt_head.split()[0].lower() if mt_head else ""
+                m_num = MONTHS.get(m_name, date.today().month)
+                year = date.today().year if m_num >= date.today().month else date.today().year + 1
             mt = clean(li.select_one("[class*=month_and_time]").get_text(" "))
             month = MONTHS[mt.split()[0].lower()]
             day = int(clean(li.select_one("[class*=day_in_month]").get_text()))

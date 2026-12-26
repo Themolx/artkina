@@ -10,6 +10,7 @@ import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import requests
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
 
@@ -47,6 +48,8 @@ def enrich_from_csfd(extra: dict, csfd: dict) -> int:
     return n
 DATA = ROOT / "data"
 CACHE = ROOT / "cache" / "films.json"
+LIVE_URL = "https://themolx.github.io/artkina/data/program.json"
+MIN_CINEMA_RATIO = 0.7
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 
@@ -58,6 +61,18 @@ ART = {
     "bio-central",
 }
 FILM_V = 2
+
+
+def live_cinema_count() -> int | None:
+    """Počet kin s ČSFD odkazem v živých datech na webu. None, když nejdou stáhnout."""
+    try:
+        r = requests.get(LIVE_URL, timeout=15)
+        r.raise_for_status()
+        live = r.json()
+        return sum(1 for c in live.get("cinemas", {}).values() if (c.get("csfd") or "").startswith("https://www.csfd.cz/kino/"))
+    except Exception as e:  # noqa: BLE001
+        print(f"  pojistka: živá data nejdou stáhnout ({e})")
+        return None
 
 
 def classify(slug: str) -> str:
@@ -209,6 +224,9 @@ async def fetch(page, url: str, ready: str) -> str:
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=60000)
             await page.wait_for_selector(ready, state="attached", timeout=90000)
+            # Po Anubis přesměrování se může stát, že DOM má první sekci, ale zbytek
+            # dlouhé stránky se ještě stahuje. Počkáme, až dokument opustí stav "loading".
+            await page.wait_for_function("document.readyState !== 'loading'", timeout=30000)
             return await page.content()
         except Exception as e:  # noqa: BLE001
             info = await describe(page)
@@ -235,10 +253,28 @@ async def main(period: str, everything: bool, concurrency: int, days: int):
         page = await open_page(ctx)
         url = f"{BASE}/kino/1-praha/?period={period}"
         print(f"program: {url}")
-        cinemas, screenings, titles = parse_program(await fetch(page, url, PROGRAM_READY))
+
+        # Pojistka: porovnáme počet kin s živými daty a při velkém propadu zkusíme znovu
+        live_count = live_cinema_count()
+        html = await fetch(page, url, PROGRAM_READY)
+        cinemas, screenings, titles = parse_program(html)
+        cinema_names = sorted(c["name"] for c in cinemas.values())
         print(f"  {len(cinemas)} kin, {len(screenings)} projekcí, {len(titles)} filmů")
+        print(f"  kina: {', '.join(cinema_names)}")
         if not screenings:
             raise SystemExit("ČSFD nevrátilo žádné projekce (Anubis nebo změna HTML), data nepřepisuju")
+        if live_count is not None and len(cinemas) < live_count * MIN_CINEMA_RATIO:
+            print(f"  pojistka: {len(cinemas)} kin < {live_count} * {MIN_CINEMA_RATIO:.0%} = {int(live_count * MIN_CINEMA_RATIO)}, zkouším znovu")
+            await asyncio.sleep(5)
+            html = await fetch(page, url, PROGRAM_READY)
+            cinemas, screenings, titles = parse_program(html)
+            cinema_names = sorted(c["name"] for c in cinemas.values())
+            print(f"  retry: {len(cinemas)} kin, {len(screenings)} projekcí")
+            print(f"  kina: {', '.join(cinema_names)}")
+            if not screenings:
+                raise SystemExit("ČSFD nevrátilo žádné projekce ani na druhý pokus, data nepřepisuju")
+            if len(cinemas) < live_count * MIN_CINEMA_RATIO:
+                raise SystemExit(f"ČSFD má jen {len(cinemas)} kin (web má {live_count}), neúplná data, nepřepisuju")
 
         start = date.today().isoformat()
         csfd_end = max(s["date"] for s in screenings)

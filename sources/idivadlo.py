@@ -105,6 +105,13 @@ def fetch(start: str, end: str) -> list:
             break
         try:
             r = s.get(day_url(d), timeout=30)
+            if r.status_code == 429:
+                wait = int(r.headers.get("Retry-After", DELAY * 2))
+                remaining = TIME_LIMIT - (time.monotonic() - t0)
+                if wait < remaining:
+                    print(f"  i-divadlo {d.isoformat()}: 429, čekám {wait} s")
+                    time.sleep(wait)
+                    r = s.get(day_url(d), timeout=30)
             r.raise_for_status()
             rows += parse_day(r.text, d.isoformat())
         except Exception as e:  # noqa: BLE001
